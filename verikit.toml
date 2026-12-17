@@ -6,3 +6,39 @@ upstream_version = "0.10.0"
 unplanned = []
 
 [tcb]
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "ChaChaStorage"
+reason = "Opaque upstream state contains SIMD storage unions; its interpretation is confined to the dispatch contracts."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "fn init_chacha"
+reason = "SIMD dispatch loads the key and packs the initial counter and nonce lanes."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "fn refill_wide"
+reason = "Trusts the complete SIMD permutation, feed-forward, transpose, output copies and counter increment."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "fn set_stream_param"
+reason = "SIMD dispatch writes two selected vector lanes and preserves all other lanes."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "fn get_stream_param"
+reason = "SIMD dispatch extracts the selected pair of counter or nonce lanes."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "fn get_seed"
+reason = "SIMD dispatch writes both key vectors in little-endian order."

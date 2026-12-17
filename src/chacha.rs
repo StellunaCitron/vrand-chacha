@@ -8,6 +8,8 @@
 
 //! The ChaCha random number generator.
 
+use vstd::prelude::*;
+
 use crate::guts::ChaCha;
 use core::convert::Infallible;
 use core::fmt;
@@ -18,16 +20,37 @@ use rand_core::{SeedableRng, TryCryptoRng, TryRng};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 // NB. this must remain consistent with some currently hard-coded numbers in this module
+#[verus_verify]
 const BUF_BLOCKS: u8 = 4;
 // number of 32-bit words per ChaCha block (fixed by algorithm definition)
+#[verus_verify]
 const BLOCK_WORDS: u8 = 16;
+
+verus! {
+spec fn raw_word_pos(counter: u64, offset: usize) -> int {
+    let start = if offset == 0 { counter } else { vstd::wrapping::u64_specs::wrapping_sub(counter, 4) };
+    start as int * 16 + offset
+}
+}
 
 macro_rules! chacha_impl {
     ($ChaChaXCore:ident, $ChaChaXRng:ident, $rounds:expr, $doc:expr, $abst:ident,) => {
         #[doc=$doc]
         #[derive(Clone, PartialEq, Eq)]
+        #[verus_verify]
         pub struct $ChaChaXCore {
             state: ChaCha,
+        }
+
+        verus! {
+        impl $ChaChaXCore {
+            /// Seed encoded in the two key vectors.
+            pub closed spec fn spec_seed(&self) -> [u8; 32] { self.state.spec_seed() }
+            /// Stream identifier encoded in the high counter-vector lanes.
+            pub closed spec fn spec_nonce(&self) -> u64 { self.state.spec_nonce() }
+            /// Counter of the next block to generate.
+            pub closed spec fn spec_block_pos(&self) -> u64 { self.state.spec_block_pos() }
+        }
         }
 
         // Custom Debug implementation that does not expose the internal state
@@ -37,22 +60,40 @@ macro_rules! chacha_impl {
             }
         }
 
+        #[verus_verify]
         impl Generator for $ChaChaXCore {
             type Output = [u32; 64];
 
             #[inline]
+            #[verus_spec(ensures final(self).spec_seed() == old(self).spec_seed(),
+                final(self).spec_nonce() == old(self).spec_nonce(),
+                final(self).spec_block_pos() == (old(self).spec_block_pos() + 4) as u64,
+                final(output)@ == crate::guts::spec_refill4(old(self).spec_seed(),
+                    old(self).spec_block_pos(), old(self).spec_nonce(), $rounds as nat))]
             fn generate(&mut self, output: &mut Self::Output) {
                 self.state.refill4($rounds, output);
             }
         }
 
+        #[verus_verify]
         impl SeedableRng for $ChaChaXCore {
             type Seed = [u8; 32];
 
             #[inline]
+            #[verus_spec(result => ensures result.spec_seed() == seed,
+                result.spec_nonce() == 0, result.spec_block_pos() == 0)]
             fn from_seed(seed: Self::Seed) -> Self {
+                /* Origin Rust: Name the array so proof! can establish that the nonce passed to new is zero.
+                state: ChaCha::new(&seed, &[0u8; 8]),
+                */
+                let nonce = [0u8; 8];
+                proof! {
+                    let zeros = seq![0u8, 0, 0, 0, 0, 0, 0, 0];
+                    assert(nonce@ =~= zeros);
+                    assert(crate::guts::spec_nonce_from_slice(seq![0u8, 0, 0, 0, 0, 0, 0, 0]) == 0) by (compute_only);
+                }
                 $ChaChaXCore {
-                    state: ChaCha::new(&seed, &[0u8; 8]),
+                    state: ChaCha::new(&seed, &nonce),
                 }
             }
         }
@@ -301,7 +342,7 @@ chacha_impl!(
 #[cfg(test)]
 mod test {
     #[cfg(feature = "serde")]
-    use super::{ChaCha8Rng, ChaCha12Rng, ChaCha20Rng};
+    use super::{ChaCha12Rng, ChaCha20Rng, ChaCha8Rng};
     use rand_core::{Rng, SeedableRng};
 
     type ChaChaRng = super::ChaCha20Rng;
@@ -594,4 +635,28 @@ mod test {
             assert_eq!(rng1.next_u64(), rng2.next_u64());
         }
     }
+}
+
+verus! {
+proof fn lemma_split_word_pos(position: u128)
+    ensures ((position / 16) as u64 as int) * 16 + position % 16 == position % 0x10_0000_0000_0000_0000,
+{
+    assert((position / 16) as u64 as u128 * 16 + position % 16 == position % 0x10_0000_0000_0000_0000u128) by (bit_vector);
+}
+
+proof fn lemma_seek_round_trip(position: u128)
+    ensures ({
+        let block = (position / 16) as u64;
+        let offset = (position % 16) as usize;
+        let next = if offset == 0 { block } else { vstd::wrapping::u64_specs::wrapping_add(block, 4) };
+        raw_word_pos(next, offset) == position % 0x10_0000_0000_0000_0000
+    }),
+{
+    lemma_split_word_pos(position);
+}
+
+proof fn lemma_buffered_wrap(offset: usize)
+    requires 16 <= offset < 64,
+    ensures raw_word_pos(3, offset) == 0x10_0000_0000_0000_0000 + offset - 16,
+{}
 }

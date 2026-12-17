@@ -1,8 +1,19 @@
 {
   "errors": 0,
-  "modules": [],
-  "rlimit": 0,
-  "smt_run_ms": 0,
-  "verified": 0,
-  "wall_ms": 506
+  "modules": [
+    {
+      "module": "chacha",
+      "ms": 31,
+      "rlimit": 192370
+    },
+    {
+      "module": "guts",
+      "ms": 21,
+      "rlimit": 123170
+    }
+  ],
+  "rlimit": 315540,
+  "smt_run_ms": 52,
+  "verified": 36,
+  "wall_ms": 829
 }
