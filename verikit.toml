@@ -1,0 +1,8 @@
+name = "vrand-chacha"
+upstream_crate = "rand_chacha"
+upstream_version = "0.10.0"
+
+[stats]
+unplanned = []
+
+[tcb]

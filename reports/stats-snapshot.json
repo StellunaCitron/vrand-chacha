@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-17",
+  "files": {
+    "chacha.rs": {
+      "budget": 2,
+      "mainline_apis": 5,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 0.0,
+      "rust_mode": 516,
+      "spec_all": 0,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 2,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
+    "guts.rs": {
+      "budget": 128,
+      "mainline_apis": 7,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 0.0,
+      "rust_mode": 272,
+      "spec_all": 0,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 128,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
+    "lib.rs": {
+      "budget": 0,
+      "mainline_apis": 0,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 0.0,
+      "rust_mode": 27,
+      "spec_all": 0,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    }
+  },
+  "sha": null,
+  "totals": {
+    "budget": 130,
+    "mainline_apis": 12,
+    "proof_all": 0,
+    "proof_to_exec_ratio": 0.0,
+    "rust_mode": 815,
+    "spec_all": 0,
+    "trusted": 0,
+    "unplanned": 0,
+    "unverified": 130,
+    "verified_apis": 0,
+    "verified_exec": 0,
+    "verified_pct": 0.0
+  }
+}

@@ -1,0 +1,29 @@
+[package]
+name = "vrand-chacha"
+version = "0.10.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "rand_chacha"
+
+[features]
+default = ["std"]
+serde = ["dep:serde"]
+std = ["ppv-lite86/std"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)'] }
+
+[package.metadata.verus]
+verify = true
+
+[dependencies]
+ppv-lite86 = { version = "0.2.14", default-features = false, features = ["simd"] }
+rand_core = "0.10.0"
+serde = { version = "1.0", features = ["derive"], optional = true }
+vstd = { version = "0.0.0-2026-12-13-1030", default-features = false }
+
+[dev-dependencies]
+getrandom = { version = "0.4.0-rc.1", features = ["sys_rng"] }
+serde_json = "1.0.120"
