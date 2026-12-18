@@ -10,35 +10,41 @@ unplanned = []
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
-symbol = "ChaChaStorage"
-reason = "Opaque upstream state contains SIMD storage unions; its interpretation is confined to the dispatch contracts."
-
-[[tcb.allow]]
-file = "src/guts.rs"
-kind = "external_body"
 symbol = "fn init_chacha"
-reason = "SIMD dispatch loads the key and packs the initial counter and nonce lanes."
+reason = "dispatch_light128! selects the Machine at runtime; algorithm body moved to verified init_chacha_vec, shell only packs the three returned vectors via bit-reinterpreting .into()."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn refill_wide"
-reason = "Trusts the complete SIMD permutation, feed-forward, transpose, output copies and counter increment."
+reason = "dispatch! selects the Machine at runtime; single-line forward to refill_wide_impl (still unverified: needs vstd operator/Into specs for foreign SIMD types)."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn set_stream_param"
-reason = "SIMD dispatch writes two selected vector lanes and preserves all other lanes."
+reason = "dispatch_light128! selects the Machine. x86_64 forwards to verified set_stream_param_impl including pack and store. Other targets retain original unpack and Into around verified lane update."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn get_stream_param"
-reason = "SIMD dispatch extracts the selected pair of counter or nonce lanes."
+reason = "dispatch_light128! selects the Machine at runtime; single-line forward to verified get_stream_param_impl."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn get_seed"
-reason = "SIMD dispatch writes both key vectors in little-endian order."
+reason = "dispatch_light128! selects the Machine at runtime; single-line forward to verified get_seed_impl."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_body"
+symbol = "ExVec128Storage"
+reason = "Opaque 128-bit SIMD storage union of ppv-lite86 0.2.21 x86_64/mod.rs:105-117. Observed via spec_lanes4/spec_vec4."
+
+[[tcb.allow]]
+file = "src/external/ppv_storage.rs"
+kind = "external_fn_specification"
+symbol = "ex_vec128_from_words"
+reason = "Trusted ppv-lite86 0.2.21 src/x86_64/mod.rs:132–137 From<[u32; 4]> constructs the union by value with no other writes or panic."
