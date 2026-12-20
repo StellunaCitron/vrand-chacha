@@ -7,6 +7,7 @@ pub uninterp spec fn spec_lanes4<T>(v: T) -> Seq<u32>;
 #[verifier::external_type_specification]
 #[verifier::external_body]
 pub struct ExVec128Storage(vec128_storage);
+
 pub open spec fn spec_vec4<T>(v: T) -> Seq<u32> {
     Seq::new(4, |i: int| spec_lanes4(v)[i])
 }
@@ -26,7 +27,9 @@ pub open spec fn spec_words_to_le_bytes(words: Seq<u32>) -> Seq<u8> {
     Seq::new(words.len() * 4, |i: int| spec_u32_byte(words[i / 4], i % 4))
 }
 #[verifier::external_trait_specification]
+#[verifier::external_trait_extension(StoreSpec via StoreSpecImpl)]
 pub trait ExStore<S> {
+    spec fn preserves_words() -> bool;
     type ExternalTraitSpecificationFor: Store<S>;
 }
 // sse2.rs:54-95. The 32-byte AVX2 implementation uses vec256_storage.
@@ -38,14 +41,25 @@ pub trait ExStoreBytes {
         requires old(out)@.len() == 16,
         ensures final(out)@ == spec_words_to_le_bytes(spec_vec4(self));
 }
-// Keep Machine::unpack's two type parameters but restrict its source.
-pub trait Storage128 {}
-impl Storage128 for vec128_storage {}
+#[verifier::external_trait_specification]
+#[verifier::external_trait_extension(LanesSpec via LanesSpecImpl)]
+pub trait ExMultiLane<A> {
+    spec fn obeys_lanes() -> bool;
+    spec fn lanes(a:A) -> Seq<u32>;
+    type ExternalTraitSpecificationFor: ppv_lite86::MultiLane<A>;
+    fn to_lanes(self) -> (r:A) where Self:Sized
+        ensures Self::obeys_lanes() ==> Self::lanes(r) == spec_lanes4(self);
+    fn from_lanes(a:A) -> (r:Self) where Self:Sized
+        ensures Self::obeys_lanes() ==> spec_lanes4(r) == Self::lanes(a);
+}
 #[verifier::external_trait_specification]
 pub trait ExMachine: Sized + Copy {
     type ExternalTraitSpecificationFor: Machine;
-    fn unpack<S: Storage128, V: Store<S> + Store<vec128_storage> + Vec4<u32>>(self, s: S) -> (r: V)
-        ensures spec_vec4(r) == spec_vec4(s);
+    fn vec<V: ppv_lite86::MultiLane<A>, A>(self, a:A) -> (r:V)
+        ensures V::obeys_lanes() ==> spec_lanes4(r) == V::lanes(a);
+    fn unpack<S: crate::guts::SimdStorage, V: Store<S>>(self, s: S) -> (r: V)
+        ensures S::narrow() ==> spec_vec4(r) == spec_vec4(s),
+            V::preserves_words() ==> spec_lanes4(r) == spec_lanes4(s);
     fn read_le<V>(self, input: &[u8]) -> (r: V)
         where V: StoreBytes + Store<vec128_storage> + Vec4<u32>
         requires input@.len() == 16,

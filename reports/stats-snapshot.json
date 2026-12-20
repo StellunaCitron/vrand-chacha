@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-17",
+  "date": "2026-12-20",
   "files": {
     "chacha.rs": {
       "budget": 2,
@@ -15,27 +15,97 @@
       "verified_exec": 2,
       "verified_pct": 100.0
     },
+    "external/ppv_backends.rs": {
+      "budget": 0,
+      "mainline_apis": 0,
+      "proof_all": 375,
+      "proof_to_exec_ratio": 742.0,
+      "rust_mode": 51,
+      "spec_all": 367,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
+    "external/ppv_lite86.rs": {
+      "budget": 0,
+      "mainline_apis": 0,
+      "proof_all": 38,
+      "proof_to_exec_ratio": 83.0,
+      "rust_mode": 21,
+      "spec_all": 45,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
+    "external/ppv_ops.rs": {
+      "budget": 0,
+      "mainline_apis": 0,
+      "proof_all": 115,
+      "proof_to_exec_ratio": 327.0,
+      "rust_mode": 36,
+      "spec_all": 212,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
+    "external/ppv_storage.rs": {
+      "budget": 0,
+      "mainline_apis": 0,
+      "proof_all": 1,
+      "proof_to_exec_ratio": 2.0,
+      "rust_mode": 6,
+      "spec_all": 1,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
     "guts.rs": {
       "budget": 128,
       "mainline_apis": 7,
-      "proof_all": 9,
-      "proof_to_exec_ratio": 3.29,
-      "rust_mode": 223,
-      "spec_all": 93,
-      "trusted": 75,
+      "proof_all": 189,
+      "proof_to_exec_ratio": 3.745,
+      "rust_mode": 188,
+      "spec_all": 193,
+      "trusted": 26,
       "unplanned": 0,
-      "unverified": 22,
+      "unverified": 0,
       "verified_apis": 7,
-      "verified_exec": 31,
-      "verified_pct": 24.22
+      "verified_exec": 102,
+      "verified_pct": 79.69
     },
     "lib.rs": {
       "budget": 0,
       "mainline_apis": 0,
       "proof_all": 0,
       "proof_to_exec_ratio": 0.0,
-      "rust_mode": 37,
+      "rust_mode": 33,
       "spec_all": 0,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
+    "refill_proof.rs": {
+      "budget": 0,
+      "mainline_apis": 0,
+      "proof_all": 99,
+      "proof_to_exec_ratio": 169.0,
+      "rust_mode": 13,
+      "spec_all": 70,
       "trusted": 0,
       "unplanned": 0,
       "unverified": 0,
@@ -44,19 +114,19 @@
       "verified_pct": 0.0
     }
   },
-  "sha": "2b3c09ff22f31504d6d882919c704b78539c05e2",
+  "sha": "de31def2b8099b32188b09933098ce8b7a7d4e8b",
   "totals": {
     "budget": 130,
     "mainline_apis": 12,
-    "proof_all": 19,
-    "proof_to_exec_ratio": 3.788,
-    "rust_mode": 808,
-    "spec_all": 106,
-    "trusted": 75,
+    "proof_all": 827,
+    "proof_to_exec_ratio": 16.615,
+    "rust_mode": 896,
+    "spec_all": 901,
+    "trusted": 26,
     "unplanned": 0,
-    "unverified": 22,
+    "unverified": 0,
     "verified_apis": 7,
-    "verified_exec": 33,
-    "verified_pct": 25.38
+    "verified_exec": 104,
+    "verified_pct": 80.0
   }
 }

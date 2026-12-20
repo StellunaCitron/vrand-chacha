@@ -11,13 +11,13 @@ unplanned = []
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn init_chacha"
-reason = "dispatch_light128! selects the Machine at runtime; algorithm body moved to verified init_chacha_vec, shell only packs the three returned vectors via bit-reinterpreting .into()."
+reason = "dispatch_light128! selects the Machine. On x86_64 the shell forwards to verified init_chacha_impl including key and counter packing. Other targets retain the original Into conversions after verified init_chacha_vec."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
-symbol = "fn refill_wide"
-reason = "dispatch! selects the Machine at runtime; single-line forward to refill_wide_impl (still unverified: needs vstd operator/Into specs for foreign SIMD types)."
+symbol = "fn dispatch_wide"
+reason = "dispatch! selects the Machine via unsafe target_feature/instance glue; read-only state, returns WideBatch by value via refill_wide_impl. Branch admissibility & backend-family coverage are proved in backends::lemma_dispatch_macro_sound, and 512-bit contracts are lifted from 128/256-bit primitives in refill_wide_x4_backend and refill_wide_avx2_backend (residual TCB: private ppv-lite86 types satisfying primitive 128/256-bit & forwarding laws)."
 
 [[tcb.allow]]
 file = "src/guts.rs"
@@ -48,3 +48,39 @@ file = "src/external/ppv_storage.rs"
 kind = "external_fn_specification"
 symbol = "ex_vec128_from_words"
 reason = "Trusted ppv-lite86 0.2.21 src/x86_64/mod.rs:132–137 From<[u32; 4]> constructs the union by value with no other writes or panic."
+
+[[tcb.allow]]
+file = "src/external/ppv_ops.rs"
+kind = "external_trait_specification"
+symbol = "ExRotate"
+reason = "ppv-lite86 0.2.21 types.rs RotateEachWord32. Four by-value rotations, conditional on explicit opt-in. No implementation is asserted to satisfy these laws."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExMultiLane"
+reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. MultiLane::from_lanes and to_lanes expose the explicitly opted-in lane view. Fixed-size arrays by value, no mutable arguments."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExStore"
+reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. Store extension only declares the word-preservation obligation. No concrete implementation opts in."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExMachine"
+reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. Machine::vec delegates to MultiLane. Machine::unpack preserves the first 128 bits for vec128_storage and the complete view only on explicit opt-in."
+
+[[tcb.allow]]
+file = "src/external/ppv_ops.rs"
+kind = "external_trait_specification"
+symbol = "ExVec4Ext"
+reason = "ppv-lite86 0.2.21 types.rs:77-81, soft.rs:347 and x86_64/sse2.rs:1653 transpose four rows of fixed-width lanes by value without mutable arguments. Exposes only opt-in transpose_trace; lemma_x4_lanes_to_trace derives x4_row from minimal 4-lane array permutation x4_lane_transpose, and transpose_rows proves the resulting scalar row order."
+
+[[tcb.allow]]
+file = "src/external/ppv_ops.rs"
+kind = "external_trait_specification"
+symbol = "ExVector"
+reason = "ppv-lite86 0.2.21 types.rs:82-84 and x86_64/sse2.rs:889,1685 convert by value to sixteen scalars. Result order requires explicit opt-in."
