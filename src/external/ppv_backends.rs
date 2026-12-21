@@ -863,3 +863,288 @@ pub(crate) proof fn lemma_dispatch_macro_sound(f: CpuFeatures)
 }
 
 }
+
+verus! {
+
+// =========================================================================
+// 5. Wide and light128 dispatch priority, admissibility & family agreement
+// =========================================================================
+
+pub open spec fn select_light128_std(f: CpuFeatures) -> DispatchBranch {
+    if f.avx { DispatchBranch::Avx }
+    else if f.sse2 { DispatchBranch::Sse2 }
+    else { DispatchBranch::Unreachable }
+}
+
+pub open spec fn select_light128_nostd(f: CpuFeatures) -> DispatchBranch {
+    if f.avx2 { DispatchBranch::Avx2 }
+    else if f.avx { DispatchBranch::Avx }
+    else if f.sse41 { DispatchBranch::Sse41 }
+    else if f.ssse3 { DispatchBranch::Ssse3 }
+    else { DispatchBranch::Sse2 }
+}
+
+// Exact priority laws hold even for feature combinations outside the ISA hierarchy.
+
+pub(crate) proof fn lemma_wide_std_exact_priority(f: CpuFeatures)
+    ensures
+        (select_x86_dispatch_std(f) == DispatchBranch::Avx2)
+            <==> f.avx2,
+        (select_x86_dispatch_std(f) == DispatchBranch::Avx)
+            <==> (!f.avx2 && f.avx),
+        (select_x86_dispatch_std(f) == DispatchBranch::Sse41)
+            <==> (!f.avx2 && !f.avx && f.sse41),
+        (select_x86_dispatch_std(f) == DispatchBranch::Ssse3)
+            <==> (!f.avx2 && !f.avx && !f.sse41 && f.ssse3),
+        (select_x86_dispatch_std(f) == DispatchBranch::Sse2)
+            <==> (!f.avx2 && !f.avx && !f.sse41 && !f.ssse3 && f.sse2),
+        (select_x86_dispatch_std(f) == DispatchBranch::Unreachable)
+            <==> (!f.avx2 && !f.avx && !f.sse41 && !f.ssse3 && !f.sse2),
+{
+}
+
+pub(crate) proof fn lemma_wide_nostd_exact_priority(f: CpuFeatures)
+    ensures
+        (select_x86_dispatch_nostd(f) == DispatchBranch::Avx2)
+            <==> f.avx2,
+        (select_x86_dispatch_nostd(f) == DispatchBranch::Avx)
+            <==> (!f.avx2 && f.avx),
+        (select_x86_dispatch_nostd(f) == DispatchBranch::Sse41)
+            <==> (!f.avx2 && !f.avx && f.sse41),
+        (select_x86_dispatch_nostd(f) == DispatchBranch::Ssse3)
+            <==> (!f.avx2 && !f.avx && !f.sse41 && f.ssse3),
+        (select_x86_dispatch_nostd(f) == DispatchBranch::Sse2)
+            <==> (!f.avx2 && !f.avx && !f.sse41 && !f.ssse3),
+        (select_x86_dispatch_nostd(f) == DispatchBranch::Unreachable)
+            <==> false,
+{
+}
+
+pub(crate) proof fn lemma_light128_std_exact_priority(f: CpuFeatures)
+    ensures
+        (select_light128_std(f) == DispatchBranch::Avx2)
+            <==> false,
+        (select_light128_std(f) == DispatchBranch::Avx)
+            <==> f.avx,
+        (select_light128_std(f) == DispatchBranch::Sse41)
+            <==> false,
+        (select_light128_std(f) == DispatchBranch::Ssse3)
+            <==> false,
+        (select_light128_std(f) == DispatchBranch::Sse2)
+            <==> (!f.avx && f.sse2),
+        (select_light128_std(f) == DispatchBranch::Unreachable)
+            <==> (!f.avx && !f.sse2),
+{
+}
+
+pub(crate) proof fn lemma_light128_nostd_exact_priority(f: CpuFeatures)
+    ensures
+        (select_light128_nostd(f) == DispatchBranch::Avx2)
+            <==> f.avx2,
+        (select_light128_nostd(f) == DispatchBranch::Avx)
+            <==> (!f.avx2 && f.avx),
+        (select_light128_nostd(f) == DispatchBranch::Sse41)
+            <==> (!f.avx2 && !f.avx && f.sse41),
+        (select_light128_nostd(f) == DispatchBranch::Ssse3)
+            <==> (!f.avx2 && !f.avx && !f.sse41 && f.ssse3),
+        (select_light128_nostd(f) == DispatchBranch::Sse2)
+            <==> (!f.avx2 && !f.avx && !f.sse41 && !f.ssse3),
+        (select_light128_nostd(f) == DispatchBranch::Unreachable)
+            <==> false,
+{
+}
+
+// The ISA hierarchy alone permits all features to be false.
+// The no_std fallback selects SSE2 without testing its feature flag.
+
+pub(crate) proof fn lemma_dispatch_all_features_false(f: CpuFeatures)
+    requires
+        !f.avx2,
+        !f.avx,
+        !f.sse41,
+        !f.ssse3,
+        !f.sse2,
+    ensures
+        x86_64_isa_valid(f),
+        select_x86_dispatch_std(f) == DispatchBranch::Unreachable,
+        select_x86_dispatch_nostd(f) == DispatchBranch::Sse2,
+        select_light128_std(f) == DispatchBranch::Unreachable,
+        select_light128_nostd(f) == DispatchBranch::Sse2,
+        !branch_admissible(select_x86_dispatch_std(f), f),
+        !branch_admissible(select_x86_dispatch_nostd(f), f),
+        !branch_admissible(select_light128_std(f), f),
+        !branch_admissible(select_light128_nostd(f), f),
+{
+    lemma_wide_std_exact_priority(f);
+    lemma_wide_nostd_exact_priority(f);
+    lemma_light128_std_exact_priority(f);
+    lemma_light128_nostd_exact_priority(f);
+}
+
+// Under the ISA hierarchy, SSE2 is necessary and sufficient for
+// admissibility of every selector, including the no_std fallback.
+
+pub(crate) proof fn lemma_dispatch_exact_admissibility(f: CpuFeatures)
+    requires
+        x86_64_isa_valid(f),
+    ensures
+        branch_admissible(select_x86_dispatch_std(f), f) <==> f.sse2,
+        branch_admissible(select_x86_dispatch_nostd(f), f) <==> f.sse2,
+        branch_admissible(select_light128_std(f), f) <==> f.sse2,
+        branch_admissible(select_light128_nostd(f), f) <==> f.sse2,
+        (select_x86_dispatch_std(f) != DispatchBranch::Unreachable)
+            <==> f.sse2,
+        (select_light128_std(f) != DispatchBranch::Unreachable)
+            <==> f.sse2,
+        select_x86_dispatch_nostd(f) != DispatchBranch::Unreachable,
+        select_light128_nostd(f) != DispatchBranch::Unreachable,
+{
+    if f.sse2 {
+        lemma_dispatch_macro_sound(f);
+        assert(select_light128_nostd(f) == select_x86_dispatch_nostd(f));
+        if f.avx {
+            assert(select_light128_std(f) == DispatchBranch::Avx);
+            assert(f.sse41 && f.ssse3);
+        } else {
+            assert(select_light128_std(f) == DispatchBranch::Sse2);
+        }
+    } else {
+        assert(!f.ssse3 && !f.sse41 && !f.avx && !f.avx2);
+        lemma_dispatch_all_features_false(f);
+    }
+}
+
+pub(crate) proof fn lemma_light128_dispatch_sound(f: CpuFeatures)
+    requires
+        x86_64_isa_valid(f),
+        f.sse2,
+    ensures
+        select_light128_std(f) != DispatchBranch::Unreachable,
+        select_light128_nostd(f) != DispatchBranch::Unreachable,
+        branch_admissible(select_light128_std(f), f),
+        branch_admissible(select_light128_nostd(f), f),
+        select_light128_std(f) == DispatchBranch::Avx
+            || select_light128_std(f) == DispatchBranch::Sse2,
+        select_light128_nostd(f) == select_x86_dispatch_nostd(f),
+        select_light128_nostd(f) == select_x86_dispatch_std(f),
+{
+    lemma_dispatch_macro_sound(f);
+    lemma_dispatch_exact_admissibility(f);
+}
+
+// Exact branch agreement distinguishes the std light128 reduced
+// decision tree from the full wide and no_std decision trees.
+
+pub(crate) proof fn lemma_dispatch_exact_branch_agreement(f: CpuFeatures)
+    ensures
+        select_x86_dispatch_nostd(f) == select_light128_nostd(f),
+        (select_x86_dispatch_std(f) == select_x86_dispatch_nostd(f))
+            <==> (f.avx2 || f.avx || f.sse41 || f.ssse3 || f.sse2),
+        (select_x86_dispatch_std(f) == select_light128_std(f))
+            <==> (!f.avx2 && (f.avx || (!f.sse41 && !f.ssse3))),
+        (select_light128_std(f) == select_light128_nostd(f))
+            <==> (!f.avx2 && (f.avx || (!f.sse41 && !f.ssse3 && f.sse2))),
+{
+    lemma_wide_std_exact_priority(f);
+    lemma_wide_nostd_exact_priority(f);
+    lemma_light128_std_exact_priority(f);
+    lemma_light128_nostd_exact_priority(f);
+}
+
+// Family classification is total because branch_backend_family maps
+// Unreachable to X4. Admissibility is established separately above.
+
+pub(crate) proof fn lemma_dispatch_exact_backend_family(f: CpuFeatures)
+    ensures
+        (branch_backend_family(select_x86_dispatch_std(f)) == BackendFamily::Avx2)
+            <==> f.avx2,
+        (branch_backend_family(select_x86_dispatch_std(f)) == BackendFamily::X4)
+            <==> !f.avx2,
+        (branch_backend_family(select_x86_dispatch_nostd(f)) == BackendFamily::Avx2)
+            <==> f.avx2,
+        (branch_backend_family(select_x86_dispatch_nostd(f)) == BackendFamily::X4)
+            <==> !f.avx2,
+        branch_backend_family(select_light128_std(f)) == BackendFamily::X4,
+        branch_backend_family(select_light128_std(f)) != BackendFamily::Avx2,
+        (branch_backend_family(select_light128_nostd(f)) == BackendFamily::Avx2)
+            <==> f.avx2,
+        (branch_backend_family(select_light128_nostd(f)) == BackendFamily::X4)
+            <==> !f.avx2,
+{
+    lemma_wide_std_exact_priority(f);
+    lemma_wide_nostd_exact_priority(f);
+    lemma_light128_std_exact_priority(f);
+    lemma_light128_nostd_exact_priority(f);
+}
+
+pub(crate) proof fn lemma_dispatch_backend_family_agreement(f: CpuFeatures)
+    ensures
+        branch_backend_family(select_x86_dispatch_std(f))
+            == branch_backend_family(select_x86_dispatch_nostd(f)),
+        branch_backend_family(select_x86_dispatch_nostd(f))
+            == branch_backend_family(select_light128_nostd(f)),
+        branch_backend_family(select_x86_dispatch_std(f))
+            == branch_backend_family(select_light128_nostd(f)),
+        (branch_backend_family(select_x86_dispatch_std(f))
+            == branch_backend_family(select_light128_std(f)))
+            <==> !f.avx2,
+        (branch_backend_family(select_x86_dispatch_nostd(f))
+            == branch_backend_family(select_light128_std(f)))
+            <==> !f.avx2,
+        (branch_backend_family(select_light128_std(f))
+            == branch_backend_family(select_light128_nostd(f)))
+            <==> !f.avx2,
+{
+    lemma_dispatch_exact_backend_family(f);
+}
+
+// Combined soundness and family agreement for admissible x86_64 targets.
+
+pub(crate) proof fn lemma_wide_light128_dispatch_sound(f: CpuFeatures)
+    requires
+        x86_64_isa_valid(f),
+        f.sse2,
+    ensures
+        select_x86_dispatch_std(f) != DispatchBranch::Unreachable,
+        select_x86_dispatch_nostd(f) != DispatchBranch::Unreachable,
+        select_light128_std(f) != DispatchBranch::Unreachable,
+        select_light128_nostd(f) != DispatchBranch::Unreachable,
+        branch_admissible(select_x86_dispatch_std(f), f),
+        branch_admissible(select_x86_dispatch_nostd(f), f),
+        branch_admissible(select_light128_std(f), f),
+        branch_admissible(select_light128_nostd(f), f),
+        select_x86_dispatch_std(f) == select_x86_dispatch_nostd(f),
+        select_x86_dispatch_nostd(f) == select_light128_nostd(f),
+        branch_backend_family(select_x86_dispatch_std(f))
+            == branch_backend_family(select_x86_dispatch_nostd(f)),
+        branch_backend_family(select_x86_dispatch_std(f))
+            == branch_backend_family(select_light128_nostd(f)),
+        branch_backend_family(select_light128_std(f)) == BackendFamily::X4,
+        (branch_backend_family(select_x86_dispatch_std(f))
+            == branch_backend_family(select_light128_std(f)))
+            <==> !f.avx2,
+        (branch_backend_family(select_light128_std(f))
+            == branch_backend_family(select_light128_nostd(f)))
+            <==> !f.avx2,
+        f.avx2 ==> (
+            select_x86_dispatch_std(f) == DispatchBranch::Avx2
+            && select_light128_std(f) == DispatchBranch::Avx
+            && branch_backend_family(select_x86_dispatch_std(f)) == BackendFamily::Avx2
+            && branch_backend_family(select_light128_nostd(f)) == BackendFamily::Avx2
+        ),
+        !f.avx2 ==> (
+            branch_backend_family(select_x86_dispatch_std(f)) == BackendFamily::X4
+            && branch_backend_family(select_x86_dispatch_nostd(f)) == BackendFamily::X4
+            && branch_backend_family(select_light128_std(f)) == BackendFamily::X4
+            && branch_backend_family(select_light128_nostd(f)) == BackendFamily::X4
+        ),
+{
+    lemma_dispatch_macro_sound(f);
+    lemma_light128_dispatch_sound(f);
+    lemma_dispatch_exact_admissibility(f);
+    lemma_dispatch_exact_branch_agreement(f);
+    lemma_dispatch_exact_backend_family(f);
+    lemma_dispatch_backend_family_agreement(f);
+}
+
+}
