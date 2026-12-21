@@ -85,13 +85,7 @@
     html_favicon_url = "https://www.rust-lang.org/favicon.ico"
 )]
 #![forbid(unsafe_code)]
-#![cfg_attr(
-    not(verus_keep_ghost),
-    allow(
-        unused_features,
-        reason = "attribute-mode Verus features remain enabled when proof code is erased"
-    )
-)]
+#![cfg_attr(not(verus_keep_ghost), allow(unused_features, reason = "attribute-mode Verus features remain enabled when proof code is erased"))]
 #![feature(proc_macro_hygiene)]
 #![cfg_attr(not(verus_keep_ghost), feature(register_tool))]
 #![cfg_attr(not(verus_keep_ghost), register_tool(verifier))]
@@ -103,14 +97,16 @@
 
 #[allow(unused_imports)]
 use vstd::prelude::*;
-
 pub use rand_core;
 
 mod chacha;
 mod guts;
+#[cfg(verus_keep_ghost)]
+#[path = "external/ppv_lite86.rs"]
+mod external;
 
 pub use crate::chacha::{
-    ChaCha12Core, ChaCha12Rng, ChaCha20Core, ChaCha20Rng, ChaCha8Core, ChaCha8Rng,
+    ChaCha8Core, ChaCha8Rng, ChaCha12Core, ChaCha12Rng, ChaCha20Core, ChaCha20Rng,
 };
 
 /// ChaCha with 20 rounds
