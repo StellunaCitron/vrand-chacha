@@ -8,6 +8,7 @@ Partial Verus verification of rand_chacha 0.10.0. The reference source is in ups
 - Under explicit SIMD operation contracts, Verus checks the generic round, counter expansion, and four-block refill. The proof relates the output to four consecutive scalar blocks, verifies their order in the caller's buffer, and checks that the counter advances by four modulo 2^64 while preserving the stream.
 - The transpose proof derives scalar row order from the modeled lane grouping or AVX2 register permutations. The selected backend still has to satisfy the corresponding trace contract.
 - The seven low-level ChaCha methods, together with `get_stream_param`, `set_stream_param`, and `init_chacha`, are verified (the latter three via pure-Rust little-endian lane decoding and `vec128_storage::from([u32; 4])`, with `get_stream_param` reusing `get_seed`). The three core generators verify generation and construction from a seed through those methods.
+- For any 64-bit next-block counter and buffer offset from 0 through 63, the buffered word-position model proves that the raw position reduces to the logical position modulo 2^68. It also characterizes when the raw position exceeds the logical position by exactly one period and bounds it by 2^68 + 47.
 
 ## Trust and limits
 

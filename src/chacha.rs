@@ -655,6 +655,50 @@ proof fn lemma_seek_round_trip(position: u128)
     lemma_split_word_pos(position);
 }
 
+// The next block is past all buffered words. At offset zero none remain.
+spec fn logical_word_pos(counter: u64, offset: usize) -> int {
+    let remaining = if offset == 0 { 0int } else { 64 - offset as int };
+    (counter as int * 16 - remaining) % 0x10_0000_0000_0000_0000
+}
+
+proof fn lemma_buffered_word_pos(counter: u64, offset: usize)
+    requires offset < 64,
+    ensures ({
+        let period = 0x10_0000_0000_0000_0000int;
+        let raw = raw_word_pos(counter, offset);
+        let logical = logical_word_pos(counter, offset);
+        &&& raw % period == logical
+        &&& 0 <= logical < period
+        &&& 0 <= raw <= period + 47
+        &&& raw == logical + (if counter < 4 && counter as int * 16 + offset >= 64 {
+            period
+        } else { 0 })
+    }),
+{
+    let period = 0x10_0000_0000_0000_0000int;
+    let raw = raw_word_pos(counter, offset);
+    let next = counter as int * 16;
+    if offset == 0 {
+        assert(raw == next);
+        assert(0 <= next < period);
+    } else {
+        let pos = next - (64 - offset as int);
+        if counter < 4 {
+            // Subtracting four blocks wraps before adding the word offset.
+            assert(raw == pos + period);
+            assert(-period < pos <= 47);
+            if pos < 0 {
+                assert(pos % period == pos + period);
+            } else {
+                assert(raw % period == pos);
+            }
+        } else {
+            assert(raw == pos);
+            assert(0 <= pos < period);
+        }
+    }
+}
+
 proof fn lemma_buffered_wrap(offset: usize)
     requires 16 <= offset < 64,
     ensures raw_word_pos(3, offset) == 0x10_0000_0000_0000_0000 + offset - 16,
