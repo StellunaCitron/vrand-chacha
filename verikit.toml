@@ -10,8 +10,26 @@ unplanned = []
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
+symbol = "fn init_chacha"
+reason = "The entire upstream init_chacha dispatch_light128! body is trusted, including Machine selection, nonce slicing, counter construction, little-endian key reads and Into conversions to state storage. The standalone read_u32le decoder is verified; its call sites and the resulting state contract are not verified inside this wrapper."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
 symbol = "fn dispatch_wide"
 reason = "The entire dispatch_wide body is trusted, including dispatch! feature checks, unsafe target_feature/instance glue, and the concrete call to refill_wide_impl. State is borrowed read-only and WideBatch is returned by value. The generic refill_wide_impl is verified under explicit operator, counter, and refill laws. Neither concrete dispatch nor satisfaction of those preconditions by the selected Machine is verified."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "fn set_stream_param"
+reason = "The entire upstream set_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, inserting the high and low words at the selected lane indices, converting back to storage and assigning state.d. The update and preservation postconditions are trusted."
+
+[[tcb.allow]]
+file = "src/guts.rs"
+kind = "external_body"
+symbol = "fn get_stream_param"
+reason = "The entire upstream get_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, extracting the selected word pair and reconstructing the block position or nonce as a u64."
 
 [[tcb.allow]]
 file = "src/guts.rs"
