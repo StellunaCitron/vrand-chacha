@@ -1,6 +1,6 @@
 //! Relate four SIMD rows to one scalar ChaCha state per lane.
+use super::ops::{at, counters, plus, row, width, words};
 use super::*;
-use super::ops::{at, row, width, words, counters, plus};
 use crate::external::spec_lanes4 as w;
 verus! {
 pub(super) open spec fn block<Q>(x: State<Q>, j:int) -> Seq<u32> {

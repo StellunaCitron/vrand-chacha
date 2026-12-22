@@ -3,16 +3,16 @@
 //! 457-460,794-796,1475-1561; soft.rs:21-109,240-315. On dispatched
 //! hardware these use constant shifts and in-range fixed indices, no panic.
 //! Only += modifies its receiver. Retain vstd trait unwind semantics.
-use vstd::prelude::*;
-use crate::external::{LanesSpec, StoreSpec};
-use ppv_lite86::{MultiLane, Store};
-use vstd::std_specs::ops::AddSpec;
-use vstd::std_specs::convert::IntoSpec;
-use vstd::std_specs::ops::{AddAssignSpec,BitXorSpec};
-use core::ops::{AddAssign,BitXor};
-use ppv_lite86::RotateEachWord32;
 use crate::external::spec_lanes4 as w;
-use crate::guts::{pair,State,spec_refill4,spec_chacha_block};
+use crate::external::{LanesSpec, StoreSpec};
+use crate::guts::{pair, spec_chacha_block, spec_refill4, State};
+use core::ops::{AddAssign, BitXor};
+use ppv_lite86::RotateEachWord32;
+use ppv_lite86::{MultiLane, Store};
+use vstd::prelude::*;
+use vstd::std_specs::convert::IntoSpec;
+use vstd::std_specs::ops::AddSpec;
+use vstd::std_specs::ops::{AddAssignSpec, BitXorSpec};
 verus! {
 pub(crate) open spec fn plus(a:Seq<u32>,b:Seq<u32>)->Seq<u32> {
     Seq::new(a.len(),|i:int| ((a[i]+b[i])%0x1_0000_0000) as u32)
@@ -204,20 +204,6 @@ pub closed spec fn backend_transpose(
               avx2_row(a,b,c,d,1,0x20), avx2_row(a,b,c,d,1,0x31))
 }
 
-pub(crate) proof fn lemma_avx2_rows_to_backend_transpose(
-    a: Seq<u32>, b: Seq<u32>, c: Seq<u32>, d: Seq<u32>,
-    r: (Seq<u32>, Seq<u32>, Seq<u32>, Seq<u32>),
-)
-    requires
-        r.0 == avx2_row(a, b, c, d, 0, 0x20),
-        r.1 == avx2_row(a, b, c, d, 0, 0x31),
-        r.2 == avx2_row(a, b, c, d, 1, 0x20),
-        r.3 == avx2_row(a, b, c, d, 1, 0x31),
-    ensures
-        backend_transpose(a, b, c, d, r),
-{
-}
-
 pub(crate) proof fn transpose_rows(
     a: Seq<u32>, b: Seq<u32>, c: Seq<u32>, d: Seq<u32>,
     r: (Seq<u32>, Seq<u32>, Seq<u32>, Seq<u32>),
@@ -244,7 +230,8 @@ pub trait ExVector<T> {
     fn to_scalars(self) -> (r:T) where Self:Sized
         ensures Self::obeys_scalar() ==> r == self.scalars();
 }
-// Only the fallback calls Into. On x86_64 pack_words proves the conversion.
+// Only non-x86_64 targets require generic Into to preserve the four words.
+// On x86_64 refill_wide_impl relies on the trusted From<[u32; 4]> specification.
 pub(crate) open spec fn packing_ops<U: Into<ppv_lite86::vec128_storage>>() -> bool {
     #[cfg(target_arch = "x86_64")]
     { true }
@@ -272,162 +259,5 @@ where
     &&& forall|a:Q| w(a).len()==16 ==> (#[trigger] a.scalars())@ == w(a)
     &&& forall|a:Q,b:Q| #![trigger a.add_req(b)] #![trigger a.add_spec(b)]
         w(a).len()==16 && w(b).len()==16 ==> a.add_req(b) && w(a.add_spec(b))==plus(w(a),w(b))
-}
-
-pub open spec fn x4_lane_transpose_with<U: Copy, Q: MultiLane<[U; 4]>>(
-    a: Q, b: Q, c: Q, d: Q,
-    r: (Q, Q, Q, Q),
-    la: [U; 4], lb: [U; 4], lc: [U; 4], ld: [U; 4],
-) -> bool {
-    &&& w(a) == Q::lanes(la)
-    &&& w(b) == Q::lanes(lb)
-    &&& w(c) == Q::lanes(lc)
-    &&& w(d) == Q::lanes(ld)
-    &&& w(r.0) == Q::lanes([la[0], lb[0], lc[0], ld[0]])
-    &&& w(r.1) == Q::lanes([la[1], lb[1], lc[1], ld[1]])
-    &&& w(r.2) == Q::lanes([la[2], lb[2], lc[2], ld[2]])
-    &&& w(r.3) == Q::lanes([la[3], lb[3], lc[3], ld[3]])
-}
-
-// Minimal lane-array permutation of ppv-lite86 0.2.21 soft.rs:347-357 (`impl<W: Copy> Vec4Ext<W> for x4<W>`),
-// used by x86_64 SSE2/SSSE3/SSE41/AVX (`sse2.rs:881` `u32x4x4_sse2 = x4<u32x4_sse2>`).
-// Names neither `x4_row` nor target scalar `row`; only the four `[U; 4]` slot shuffles.
-pub open spec fn x4_lane_transpose<U: Copy, Q: MultiLane<[U; 4]>>(
-    a: Q, b: Q, c: Q, d: Q,
-    r: (Q, Q, Q, Q),
-) -> bool {
-    exists|la: [U; 4], lb: [U; 4], lc: [U; 4], ld: [U; 4]|
-        x4_lane_transpose_with::<U, Q>(a, b, c, d, r, la, lb, lc, ld)
-}
-
-pub open spec fn x4_lanes_concat_law<U: Copy, Q: MultiLane<[U; 4]>>() -> bool {
-    forall|xs: [U; 4]| #[trigger] Q::lanes(xs)
-        == Seq::new(16, |i: int| crate::external::spec_vec4(xs[i / 4])[i % 4])
-}
-
-proof fn lemma_x4_row_from_lanes<U: Copy, Q: MultiLane<[U; 4]>>(
-    a: Q, b: Q, c: Q, d: Q,
-    out: Q,
-    la: [U; 4], lb: [U; 4], lc: [U; 4], ld: [U; 4],
-    j: int,
-)
-    requires
-        0 <= j < 4,
-        x4_lanes_concat_law::<U, Q>(),
-        w(a) == Q::lanes(la),
-        w(b) == Q::lanes(lb),
-        w(c) == Q::lanes(lc),
-        w(d) == Q::lanes(ld),
-        w(out) == Q::lanes([la[j], lb[j], lc[j], ld[j]]),
-    ensures
-        w(out) == x4_row(w(a), w(b), w(c), w(d), j),
-{
-    let xs = [la[j], lb[j], lc[j], ld[j]];
-    assert(Q::lanes(la) == Seq::new(16, |i: int| crate::external::spec_vec4(la[i / 4])[i % 4]));
-    assert(Q::lanes(lb) == Seq::new(16, |i: int| crate::external::spec_vec4(lb[i / 4])[i % 4]));
-    assert(Q::lanes(lc) == Seq::new(16, |i: int| crate::external::spec_vec4(lc[i / 4])[i % 4]));
-    assert(Q::lanes(ld) == Seq::new(16, |i: int| crate::external::spec_vec4(ld[i / 4])[i % 4]));
-    assert(Q::lanes(xs) == Seq::new(16, |i: int| crate::external::spec_vec4(xs[i / 4])[i % 4]));
-    let wa = w(a); let wb = w(b); let wc = w(c); let wd = w(d);
-    assert(w(out) =~= x4_row(wa, wb, wc, wd, j)) by {
-        assert forall|i: int| 0 <= i < 16 implies #[trigger] w(out)[i] == x4_row(wa, wb, wc, wd, j)[i] by {
-            let k = 4 * j + i % 4;
-            if i < 4 {
-                assert(xs[i / 4] == la[j]);
-                assert(k / 4 == j && k % 4 == i % 4);
-            } else if i < 8 {
-                assert(xs[i / 4] == lb[j]);
-                assert(k / 4 == j && k % 4 == i % 4);
-            } else if i < 12 {
-                assert(xs[i / 4] == lc[j]);
-                assert(k / 4 == j && k % 4 == i % 4);
-            } else {
-                assert(xs[i / 4] == ld[j]);
-                assert(k / 4 == j && k % 4 == i % 4);
-            }
-        }
-    };
-}
-
-pub(crate) proof fn lemma_x4_lanes_to_trace<U: Copy, Q: MultiLane<[U; 4]>>(
-    a: Q, b: Q, c: Q, d: Q,
-    r: (Q, Q, Q, Q),
-)
-    requires
-        x4_lanes_concat_law::<U, Q>(),
-        x4_lane_transpose::<U, Q>(a, b, c, d, r),
-    ensures
-        w(a).len() == 16 && w(b).len() == 16 && w(c).len() == 16 && w(d).len() == 16,
-        backend_transpose(w(a), w(b), w(c), w(d), (w(r.0), w(r.1), w(r.2), w(r.3))),
-{
-    let (la, lb, lc, ld): ([U; 4], [U; 4], [U; 4], [U; 4]) = choose|la: [U; 4], lb: [U; 4], lc: [U; 4], ld: [U; 4]|
-        x4_lane_transpose_with::<U, Q>(a, b, c, d, r, la, lb, lc, ld);
-    lemma_x4_row_from_lanes::<U, Q>(a, b, c, d, r.0, la, lb, lc, ld, 0);
-    lemma_x4_row_from_lanes::<U, Q>(a, b, c, d, r.1, la, lb, lc, ld, 1);
-    lemma_x4_row_from_lanes::<U, Q>(a, b, c, d, r.2, la, lb, lc, ld, 2);
-    lemma_x4_row_from_lanes::<U, Q>(a, b, c, d, r.3, la, lb, lc, ld, 3);
-}
-
-// Discharges the transpose_trace -> backend_transpose obligation in refill_ops
-// for any x4-backed backend (SSE2, SSSE3, SSE41, AVX) once its minimal lane-array
-// permutation `x4_lane_transpose` holds.
-pub(crate) proof fn lemma_x4_trace_discharges_refill<U: Copy, Q: Copy + MultiLane<[U; 4]> + ppv_lite86::Vec4Ext<U>>()
-    requires
-        x4_lanes_concat_law::<U, Q>(),
-        forall|a: Q, b: Q, c: Q, d: Q, r: (Q, Q, Q, Q)|
-            #[trigger] Q::transpose_trace(a, b, c, d, r)
-            ==> x4_lane_transpose::<U, Q>(a, b, c, d, r),
-    ensures
-        forall|a: Q, b: Q, c: Q, d: Q, r: (Q, Q, Q, Q)|
-            w(a).len() == 16 && w(b).len() == 16 && w(c).len() == 16 && w(d).len() == 16
-            && #[trigger] Q::transpose_trace(a, b, c, d, r)
-            ==> backend_transpose(w(a), w(b), w(c), w(d), (w(r.0), w(r.1), w(r.2), w(r.3))),
-{
-    assert forall|a: Q, b: Q, c: Q, d: Q, r: (Q, Q, Q, Q)|
-        w(a).len() == 16 && w(b).len() == 16 && w(c).len() == 16 && w(d).len() == 16
-        && #[trigger] Q::transpose_trace(a, b, c, d, r)
-        implies backend_transpose(w(a), w(b), w(c), w(d), (w(r.0), w(r.1), w(r.2), w(r.3))) by
-    {
-        lemma_x4_lanes_to_trace::<U, Q>(a, b, c, d, r);
-    };
-}
-
-// Verified executable equivalent of ppv-lite86 0.2.21 soft.rs:347-357 using the public
-// MultiLane<[U; 4]> interface (soft.rs:393-402: to_lanes(x) = x.0, from_lanes(xs) = x4(xs)).
-// Direct instantiation on concrete `<SSE2 as Machine>::u32x4x4` is blocked in Verus by
-// private external structs `ppv_lite86::soft::x4` and `ppv_lite86::x86_64::sse2::u32x4_sse2`.
-#[allow(dead_code)]
-pub(crate) fn x4_transpose_via_lanes<U: Copy, Q: Copy + MultiLane<[U; 4]>>(
-    a: Q, b: Q, c: Q, d: Q,
-) -> (r: (Q, Q, Q, Q))
-    requires
-        Q::obeys_lanes(),
-        x4_lanes_concat_law::<U, Q>(),
-    ensures
-        x4_lane_transpose::<U, Q>(a, b, c, d, r),
-        backend_transpose(w(a), w(b), w(c), w(d), (w(r.0), w(r.1), w(r.2), w(r.3))),
-        (w(r.0), w(r.1), w(r.2), w(r.3)) == (
-            row(w(a), w(b), w(c), w(d), 0),
-            row(w(a), w(b), w(c), w(d), 1),
-            row(w(a), w(b), w(c), w(d), 2),
-            row(w(a), w(b), w(c), w(d), 3),
-        ),
-{
-    let la = a.to_lanes();
-    let lb = b.to_lanes();
-    let lc = c.to_lanes();
-    let ld = d.to_lanes();
-    let r = (
-        Q::from_lanes([la[0], lb[0], lc[0], ld[0]]),
-        Q::from_lanes([la[1], lb[1], lc[1], ld[1]]),
-        Q::from_lanes([la[2], lb[2], lc[2], ld[2]]),
-        Q::from_lanes([la[3], lb[3], lc[3], ld[3]]),
-    );
-    proof {
-        assert(x4_lane_transpose_with::<U, Q>(a, b, c, d, r, la, lb, lc, ld));
-        lemma_x4_lanes_to_trace::<U, Q>(a, b, c, d, r);
-        transpose_rows(w(a), w(b), w(c), w(d), (w(r.0), w(r.1), w(r.2), w(r.3)));
-    }
-    r
 }
 }

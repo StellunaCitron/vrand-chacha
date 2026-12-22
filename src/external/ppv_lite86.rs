@@ -1,6 +1,6 @@
 //! Existing ppv-lite86 0.2.21 specifications.
+use ppv_lite86::{vec128_storage, LaneWords4, Machine, Store, StoreBytes, Vec4};
 use vstd::prelude::*;
-use ppv_lite86::{LaneWords4, Machine, Store, StoreBytes, Vec4, vec128_storage};
 verus! {
 pub uninterp spec fn spec_lanes4<T>(v: T) -> Seq<u32>;
 // Opaque SIMD union: src/x86_64/mod.rs:105-244.

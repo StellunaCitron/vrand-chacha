@@ -11,31 +11,31 @@ unplanned = []
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn init_chacha"
-reason = "dispatch_light128! selects the Machine. On x86_64 the shell forwards to verified init_chacha_impl including key and counter packing. Other targets retain the original Into conversions after verified init_chacha_vec."
+reason = "The entire upstream init_chacha dispatch_light128! body is trusted, including Machine selection, nonce slicing, counter construction, little-endian key reads and Into conversions to state storage. The standalone read_u32le decoder is verified; its call sites and the resulting state contract are not verified inside this wrapper."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn dispatch_wide"
-reason = "dispatch! selects the Machine via unsafe target_feature/instance glue; read-only state, returns WideBatch by value via refill_wide_impl. Branch admissibility & backend-family coverage are proved in backends::lemma_dispatch_macro_sound, and 512-bit contracts are lifted from 128/256-bit primitives in refill_wide_x4_backend and refill_wide_avx2_backend (residual TCB: private ppv-lite86 types satisfying primitive 128/256-bit & forwarding laws)."
+reason = "The entire dispatch_wide body is trusted, including dispatch! feature checks, unsafe target_feature/instance glue, and the concrete call to refill_wide_impl. State is borrowed read-only and WideBatch is returned by value. The generic refill_wide_impl is verified under explicit operator, counter, and refill laws. Neither concrete dispatch nor satisfaction of those preconditions by the selected Machine is verified."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn set_stream_param"
-reason = "dispatch_light128! selects the Machine. x86_64 forwards to verified set_stream_param_impl including pack and store. Other targets retain original unpack and Into around verified lane update."
+reason = "The entire upstream set_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, inserting the high and low words at the selected lane indices, converting back to storage and assigning state.d. The update and preservation postconditions are trusted."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn get_stream_param"
-reason = "dispatch_light128! selects the Machine at runtime; single-line forward to verified get_stream_param_impl."
+reason = "The entire upstream get_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, extracting the selected word pair and reconstructing the block position or nonce as a u64."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn get_seed"
-reason = "dispatch_light128! selects the Machine at runtime; single-line forward to verified get_seed_impl."
+reason = "The entire upstream get_seed dispatch_light128! body is trusted, including Machine selection, unpacking state.b and state.c and writing their little-endian bytes into the two halves of the returned 32-byte seed."
 
 [[tcb.allow]]
 file = "src/external/ppv_lite86.rs"
@@ -54,6 +54,24 @@ file = "src/external/ppv_ops.rs"
 kind = "external_trait_specification"
 symbol = "ExRotate"
 reason = "ppv-lite86 0.2.21 types.rs RotateEachWord32. Four by-value rotations, conditional on explicit opt-in. No implementation is asserted to satisfy these laws."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExStoreBytes"
+reason = "Existing ppv-lite86 0.2.21 StoreBytes::write_le specification for Store<vec128_storage> + Vec4<u32>. For a 16-byte output slice it trusts that the final bytes are the four logical words in little-endian order. This does not verify the get_seed dispatch body."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExVec4"
+reason = "Existing ppv-lite86 0.2.21 Vec4<W> specification for W: SpecScalar. For indices below four, extract returns the selected logical scalar and insert updates exactly that word in spec_vec4. These trusted contracts support the verified add_pos implementation."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExLaneWords4"
+reason = "Existing ppv-lite86 0.2.21 LaneWords4 specification. The three by-value shuffles 1230, 2301 and 3012 are trusted to implement the corresponding spec_lanes4 permutations within each complete four-word group. The inverse and sixteen-word mapping lemmas are proved separately."
 
 [[tcb.allow]]
 file = "src/external/ppv_lite86.rs"
@@ -77,7 +95,7 @@ reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. Machine::vec d
 file = "src/external/ppv_ops.rs"
 kind = "external_trait_specification"
 symbol = "ExVec4Ext"
-reason = "ppv-lite86 0.2.21 types.rs:77-81, soft.rs:347 and x86_64/sse2.rs:1653 transpose four rows of fixed-width lanes by value without mutable arguments. Exposes only opt-in transpose_trace; lemma_x4_lanes_to_trace derives x4_row from minimal 4-lane array permutation x4_lane_transpose, and transpose_rows proves the resulting scalar row order."
+reason = "ppv-lite86 0.2.21 types.rs:77-81, soft.rs:347 and x86_64/sse2.rs:1653 transpose four rows of fixed-width lanes by value without mutable arguments. ExVec4Ext guarantees transpose_trace only on explicit opt-in. For sixteen-word inputs, refill_ops requires that trace to imply backend_transpose; transpose_rows then proves the scalar row order. No concrete backend is proved to satisfy this condition."
 
 [[tcb.allow]]
 file = "src/external/ppv_ops.rs"

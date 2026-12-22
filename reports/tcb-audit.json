@@ -13,40 +13,40 @@
       "context": "#[verifier::external_body] fn dispatch_wide(state: &ChaCha, drounds: u32) -> WideBatch",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 542,
-      "reason": "dispatch! selects the Machine via unsafe target_feature/instance glue; read-only state, returns WideBatch by value via refill_wide_impl. Branch admissibility & backend-family coverage are proved in backends::lemma_dispatch_macro_sound, and 512-bit contracts are lifted from 128/256-bit primitives in refill_wide_x4_backend and refill_wide_avx2_backend (residual TCB: private ppv-lite86 types satisfying primitive 128/256-bit & forwarding laws)."
+      "line": 593,
+      "reason": "The entire dispatch_wide body is trusted, including dispatch! feature checks, unsafe target_feature/instance glue, and the concrete call to refill_wide_impl. State is borrowed read-only and WideBatch is returned by value. The generic refill_wide_impl is verified under explicit operator, counter, and refill laws. Neither concrete dispatch nor satisfaction of those preconditions by the selected Machine is verified."
     },
     {
       "allowed": true,
       "context": "#[verifier::external_body] fn set_stream_param(state: &mut ChaCha, param: u32, value: u64)",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 602,
-      "reason": "dispatch_light128! selects the Machine. x86_64 forwards to verified set_stream_param_impl including pack and store. Other targets retain original unpack and Into around verified lane update."
+      "line": 655,
+      "reason": "The entire upstream set_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, inserting the high and low words at the selected lane indices, converting back to storage and assigning state.d. The update and preservation postconditions are trusted."
     },
     {
       "allowed": true,
       "context": "#[verifier::external_body] fn get_stream_param(state: &ChaCha, param: u32) -> u64",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 638,
-      "reason": "dispatch_light128! selects the Machine at runtime; single-line forward to verified get_stream_param_impl."
+      "line": 677,
+      "reason": "The entire upstream get_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, extracting the selected word pair and reconstructing the block position or nonce as a u64."
     },
     {
       "allowed": true,
       "context": "#[verifier::external_body] fn get_seed(state: &ChaCha) -> [u8",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 666,
-      "reason": "dispatch_light128! selects the Machine at runtime; single-line forward to verified get_seed_impl."
+      "line": 696,
+      "reason": "The entire upstream get_seed dispatch_light128! body is trusted, including Machine selection, unpacking state.b and state.c and writing their little-endian bytes into the two halves of the returned 32-byte seed."
     },
     {
       "allowed": true,
       "context": "#[verifier::external_body] fn init_chacha(key: &[u8",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 796,
-      "reason": "dispatch_light128! selects the Machine. On x86_64 the shell forwards to verified init_chacha_impl including key and counter packing. Other targets retain the original Into conversions after verified init_chacha_vec."
+      "line": 747,
+      "reason": "The entire upstream init_chacha dispatch_light128! body is trusted, including Machine selection, nonce slicing, counter construction, little-endian key reads and Into conversions to state storage. The standalone read_u32le decoder is verified; its call sites and the resulting state contract are not verified inside this wrapper."
     }
   ],
   "passed": true,

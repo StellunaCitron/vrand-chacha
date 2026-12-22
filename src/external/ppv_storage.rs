@@ -1,8 +1,8 @@
 //! x86_64 packing via ppv-lite86 0.2.21.
-use vstd::prelude::*;
-use ppv_lite86::{Vec4, vec128_storage};
 #[cfg(verus_keep_ghost)]
 use crate::external::spec_vec4;
+use ppv_lite86::{vec128_storage, Vec4};
+use vstd::prelude::*;
 verus! {
 // src/x86_64/mod.rs:112-117,132-137 initializes only the returned union by value.
 // No panic path. Verus inherits unwind exclusively from the trait.
