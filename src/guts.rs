@@ -641,48 +641,107 @@ fn refill_narrow_rounds(state: &mut ChaCha, drounds: u32) -> State<vec128_storag
     dispatch_inner(state, drounds)
 }
 
-/* Origin Rust: Verus cannot attach #[verus_spec] or #[verifier::external_body]
-directly to a macro invocation, so the function wraps the dispatch.
+/* Origin Rust: Verus cannot attach #[verus_spec] or verify dispatch_light128!
+because its expansion uses unsupported target_feature attributes.
 dispatch_light128!(m, Mach, {
-    fn set_stream_param(state: &mut ChaCha, param: u32, value: u64) { ... }
+    fn set_stream_param(state: &mut ChaCha, param: u32, value: u64) {
+        let d: Mach::u32x4 = m.unpack(state.d);
+        state.d = d
+            .insert((value >> 32) as u32, (param << 1) | 1)
+            .insert(value as u32, param << 1)
+            .into();
+    }
 });
+Equivalent pure-Rust lane packing using get_stream_param and vec128_storage::from.
 */
 #[verus_verify]
 #[verus_spec(requires param <= 1,
     ensures final(state).spec_seed() == old(state).spec_seed(),
         final(state).spec_nonce() == (if param == 1 { value } else { old(state).spec_nonce() }),
         final(state).spec_block_pos() == (if param == 0 { value } else { old(state).spec_block_pos() }))]
-#[verifier::external_body]
 fn set_stream_param(state: &mut ChaCha, param: u32, value: u64) {
-    dispatch_light128!(m, Mach, {
-        fn dispatch_inner(state: &mut ChaCha, param: u32, value: u64) {
-            let d: Mach::u32x4 = m.unpack(state.d);
-            state.d = d
-                .insert((value >> 32) as u32, (param << 1) | 1)
-                .insert(value as u32, param << 1)
-                .into();
-        }
-    });
-    dispatch_inner(state, param, value)
+    let other = get_stream_param(state, if param == 0 { 1 } else { 0 });
+    let pos = if param == 0 { value } else { other };
+    let nonce = if param == 1 { value } else { other };
+    let words = [
+        pos as u32,
+        (pos >> 32) as u32,
+        nonce as u32,
+        (nonce >> 32) as u32,
+    ];
+    state.d = vec128_storage::from(words);
+    proof! {
+        reveal(ChaCha::spec_seed);
+        reveal(ChaCha::spec_nonce);
+        reveal(ChaCha::spec_block_pos);
+        assert(spec_vec4(state.d) == words@);
+        join_halves(pos);
+        join_halves(nonce);
+        assert(state.spec_block_pos() == pos);
+        assert(state.spec_nonce() == nonce);
+    }
 }
 
-/* Origin Rust: Verus cannot attach #[verus_spec] or #[verifier::external_body]
-directly to a macro invocation, so the function wraps the dispatch.
+/* Origin Rust: Verus cannot attach #[verus_spec] or verify dispatch_light128!
+because its expansion uses unsupported target_feature attributes.
 dispatch_light128!(m, Mach, {
-    fn get_stream_param(state: &ChaCha, param: u32) -> u64 { ... }
+    fn get_stream_param(state: &ChaCha, param: u32) -> u64 {
+        let d: Mach::u32x4 = m.unpack(state.d);
+        ((d.extract((param << 1) | 1) as u64) << 32) | d.extract(param << 1) as u64
+    }
 });
+Reuse get_seed to expose the little-endian bytes of state.d and decode the selected u64 lane pair.
 */
 #[verus_verify]
 #[verus_spec(requires param <= 1, returns if param == 0 { state.spec_block_pos() } else { state.spec_nonce() })]
-#[verifier::external_body]
 fn get_stream_param(state: &ChaCha, param: u32) -> u64 {
-    dispatch_light128!(m, Mach, {
-        fn dispatch_inner(state: &ChaCha, param: u32) -> u64 {
-            let d: Mach::u32x4 = m.unpack(state.d);
-            ((d.extract((param << 1) | 1) as u64) << 32) | d.extract(param << 1) as u64
-        }
+    let bytes = get_seed(&ChaCha {
+        b: state.d,
+        c: state.d,
+        d: state.d,
     });
-    dispatch_inner(state, param)
+    proof! {
+        reveal(ChaCha::spec_seed);
+        reveal(ChaCha::spec_block_pos);
+        reveal(ChaCha::spec_nonce);
+    }
+    if param == 0 {
+        let low = read_u32le(&bytes[0..4]);
+        let high = read_u32le(&bytes[4..8]);
+        proof! {
+            let words = spec_vec4(state.d);
+            let w0 = words[0];
+            let w1 = words[1];
+            assert((w0 >> 0) as u8 == w0 as u8) by (bit_vector);
+            assert((w1 >> 0) as u8 == w1 as u8) by (bit_vector);
+            assert(bytes@.subrange(0, 4) =~= spec_u32_to_le_bytes(w0));
+            assert(bytes@.subrange(4, 8) =~= spec_u32_to_le_bytes(w1));
+            lemma_little_endian_round_trip(w0);
+            lemma_little_endian_round_trip(w1);
+            assert(low == w0);
+            assert(high == w1);
+            assert(((high as u64) << 32) | (low as u64) == state.spec_block_pos());
+        }
+        ((high as u64) << 32) | (low as u64)
+    } else {
+        let low = read_u32le(&bytes[8..12]);
+        let high = read_u32le(&bytes[12..16]);
+        proof! {
+            let words = spec_vec4(state.d);
+            let w2 = words[2];
+            let w3 = words[3];
+            assert((w2 >> 0) as u8 == w2 as u8) by (bit_vector);
+            assert((w3 >> 0) as u8 == w3 as u8) by (bit_vector);
+            assert(bytes@.subrange(8, 12) =~= spec_u32_to_le_bytes(w2));
+            assert(bytes@.subrange(12, 16) =~= spec_u32_to_le_bytes(w3));
+            lemma_little_endian_round_trip(w2);
+            lemma_little_endian_round_trip(w3);
+            assert(low == w2);
+            assert(high == w3);
+            assert(((high as u64) << 32) | (low as u64) == state.spec_nonce());
+        }
+        ((high as u64) << 32) | (low as u64)
+    }
 }
 
 /* Origin Rust: Verus cannot attach #[verus_spec] or #[verifier::external_body]
@@ -724,6 +783,34 @@ proof fn lemma_decode_bytes(bytes: Seq<u8>)
         requires w == ((a as u32) | ((b as u32) << 8) | ((c as u32) << 16) | ((d as u32) << 24));
     assert(spec_u32_to_le_bytes(w) =~= bytes);
 }
+
+proof fn lemma_key_half(key: Seq<u8>, start: int, words: Seq<u32>)
+    requires
+        0 <= start,
+        start + 16 <= key.len(),
+        words.len() == 4,
+        forall|i: int|
+            0 <= i < 4 ==> #[trigger] words[i] == spec_read_u32le(
+                key.subrange(start + 4 * i, start + 4 * i + 4),
+            ),
+    ensures
+        crate::external::spec_words_to_le_bytes(words) == key.subrange(start, start + 16),
+{
+    let bytes = crate::external::spec_words_to_le_bytes(words);
+    assert forall|j: int| 0 <= j < 16 implies #[trigger] bytes[j] == key[start + j] by {
+        let i = j / 4;
+        let chunk = key.subrange(start + 4 * i, start + 4 * i + 4);
+        lemma_decode_bytes(chunk);
+        assert(spec_u32_to_le_bytes(words[i]) == chunk);
+        assert(chunk[j % 4] == key[start + j]);
+        if j % 4 == 0 {
+        } else if j % 4 == 1 {
+        } else if j % 4 == 2 {
+        } else {
+        }
+    }
+    assert(bytes =~= key.subrange(start, start + 16));
+}
 }
 #[verus_verify]
 #[verus_spec(result => requires xs@.len() == 4,
@@ -734,40 +821,108 @@ fn read_u32le(xs: &[u8]) -> u32 {
     u32::from(xs[0]) | (u32::from(xs[1]) << 8) | (u32::from(xs[2]) << 16) | (u32::from(xs[3]) << 24)
 }
 
-/* Origin Rust: Verus cannot attach #[verus_spec] or #[verifier::external_body]
-directly to a macro invocation, so the function wraps the dispatch.
+/* Origin Rust: Verus cannot attach #[verus_spec] or verify dispatch_light128!
+because its expansion uses unsupported target_feature attributes.
 dispatch_light128!(m, Mach, {
-    fn init_chacha(key: &[u8; 32], nonce: &[u8]) -> ChaCha { ... }
+    fn init_chacha(key: &[u8; 32], nonce: &[u8]) -> ChaCha {
+        let ctr_nonce = [
+            0,
+            if nonce.len() == 12 { read_u32le(&nonce[0..4]) } else { 0 },
+            read_u32le(&nonce[nonce.len() - 8..nonce.len() - 4]),
+            read_u32le(&nonce[nonce.len() - 4..]),
+        ];
+        let key0: Mach::u32x4 = m.read_le(&key[..16]);
+        let key1: Mach::u32x4 = m.read_le(&key[16..]);
+        ChaCha { b: key0.into(), c: key1.into(), d: ctr_nonce.into() }
+    }
 });
+Decode the same little-endian words and pack them via the existing vec128_storage::from contract.
 */
-#[verus_verify]
+#[verus_verify(spinoff_prover)]
 #[verus_spec(result => requires nonce@.len() >= 8,
     ensures result.spec_seed() == *key, result.spec_nonce() == spec_nonce_from_slice(nonce@),
         result.spec_block_pos() == (if nonce@.len() == 12 { (spec_read_u32le(nonce@) as u64) << 32 } else { 0 }))]
-#[verifier::external_body]
 fn init_chacha(key: &[u8; 32], nonce: &[u8]) -> ChaCha {
-    dispatch_light128!(m, Mach, {
-        fn dispatch_inner(key: &[u8; 32], nonce: &[u8]) -> ChaCha {
-            let ctr_nonce = [
-                0,
-                if nonce.len() == 12 {
-                    read_u32le(&nonce[0..4])
-                } else {
-                    0
-                },
-                read_u32le(&nonce[nonce.len() - 8..nonce.len() - 4]),
-                read_u32le(&nonce[nonce.len() - 4..]),
-            ];
-            let key0: Mach::u32x4 = m.read_le(&key[..16]);
-            let key1: Mach::u32x4 = m.read_le(&key[16..]);
-            ChaCha {
-                b: key0.into(),
-                c: key1.into(),
-                d: ctr_nonce.into(),
+    let ctr_nonce = [
+        0,
+        if nonce.len() == 12 {
+            read_u32le(&nonce[0..4])
+        } else {
+            0
+        },
+        read_u32le(&nonce[nonce.len() - 8..nonce.len() - 4]),
+        read_u32le(&nonce[nonce.len() - 4..]),
+    ];
+    let key0: [u32; 4] = [
+        read_u32le(&key[0..4]),
+        read_u32le(&key[4..8]),
+        read_u32le(&key[8..12]),
+        read_u32le(&key[12..16]),
+    ];
+    let key1: [u32; 4] = [
+        read_u32le(&key[16..20]),
+        read_u32le(&key[20..24]),
+        read_u32le(&key[24..28]),
+        read_u32le(&key[28..32]),
+    ];
+    proof! {
+        assert forall |i: int| 0 <= i < 4 implies
+            #[trigger] key0@[i] == spec_read_u32le(key@.subrange(4 * i, 4 * i + 4)) by {
+            if i == 0 {
+                assert(key0@[0] == spec_read_u32le(key@.subrange(0, 4)));
+            } else if i == 1 {
+                assert(key0@[1] == spec_read_u32le(key@.subrange(4, 8)));
+            } else if i == 2 {
+                assert(key0@[2] == spec_read_u32le(key@.subrange(8, 12)));
+            } else {
+                assert(i == 3);
+                assert(key0@[3] == spec_read_u32le(key@.subrange(12, 16)));
             }
+        };
+        assert forall |i: int| 0 <= i < 4 implies
+            #[trigger] key1@[i] == spec_read_u32le(key@.subrange(16 + 4 * i, 16 + 4 * i + 4)) by {
+            if i == 0 {
+                assert(key1@[0] == spec_read_u32le(key@.subrange(16, 20)));
+            } else if i == 1 {
+                assert(key1@[1] == spec_read_u32le(key@.subrange(20, 24)));
+            } else if i == 2 {
+                assert(key1@[2] == spec_read_u32le(key@.subrange(24, 28)));
+            } else {
+                assert(i == 3);
+                assert(key1@[3] == spec_read_u32le(key@.subrange(28, 32)));
+            }
+        };
+        lemma_key_half(key@, 0, key0@);
+        lemma_key_half(key@, 16, key1@);
+    }
+    let state = ChaCha {
+        b: vec128_storage::from(key0),
+        c: vec128_storage::from(key1),
+        d: vec128_storage::from(ctr_nonce),
+    };
+    proof! {
+        reveal(ChaCha::spec_seed);
+        reveal(ChaCha::spec_nonce);
+        reveal(ChaCha::spec_block_pos);
+        assert(spec_vec4(state.b) == key0@);
+        assert(spec_vec4(state.c) == key1@);
+        assert(spec_vec4(state.d) == ctr_nonce@);
+        let lo = crate::external::spec_words_to_le_bytes(spec_vec4(state.b));
+        let hi = crate::external::spec_words_to_le_bytes(spec_vec4(state.c));
+        assert(lo == key@.subrange(0, 16));
+        assert(hi == key@.subrange(16, 32));
+        assert(state.spec_seed()@ =~= lo + hi);
+        assert(lo + hi =~= key@);
+        assert(state.spec_seed() =~= *key);
+        let high = ctr_nonce[1];
+        assert((((high as u64) << 32) | 0u64) == ((high as u64) << 32)) by (bit_vector);
+        assert(state.spec_block_pos() == (high as u64) << 32);
+        assert((0u64 << 32) == 0u64) by (bit_vector);
+        if nonce@.len() == 12 {
+            assert(spec_read_u32le(nonce@.subrange(0, 4)) == spec_read_u32le(nonce@));
         }
-    });
-    dispatch_inner(key, nonce)
+    }
+    state
 }
 
 /* Origin Rust:
