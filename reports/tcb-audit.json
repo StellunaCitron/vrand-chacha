@@ -18,35 +18,11 @@
     },
     {
       "allowed": true,
-      "context": "#[verifier::external_body] fn set_stream_param(state: &mut ChaCha, param: u32, value: u64)",
-      "file": "src/guts.rs",
-      "kind": "external_body",
-      "line": 655,
-      "reason": "The entire upstream set_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, inserting the high and low words at the selected lane indices, converting back to storage and assigning state.d. The update and preservation postconditions are trusted."
-    },
-    {
-      "allowed": true,
-      "context": "#[verifier::external_body] fn get_stream_param(state: &ChaCha, param: u32) -> u64",
-      "file": "src/guts.rs",
-      "kind": "external_body",
-      "line": 677,
-      "reason": "The entire upstream get_stream_param dispatch_light128! body is trusted, including Machine selection, unpacking state.d, extracting the selected word pair and reconstructing the block position or nonce as a u64."
-    },
-    {
-      "allowed": true,
       "context": "#[verifier::external_body] fn get_seed(state: &ChaCha) -> [u8",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 696,
+      "line": 727,
       "reason": "The entire upstream get_seed dispatch_light128! body is trusted, including Machine selection, unpacking state.b and state.c and writing their little-endian bytes into the two halves of the returned 32-byte seed."
-    },
-    {
-      "allowed": true,
-      "context": "#[verifier::external_body] fn init_chacha(key: &[u8",
-      "file": "src/guts.rs",
-      "kind": "external_body",
-      "line": 747,
-      "reason": "The entire upstream init_chacha dispatch_light128! body is trusted, including Machine selection, nonce slicing, counter construction, little-endian key reads and Into conversions to state storage. The standalone read_u32le decoder is verified; its call sites and the resulting state contract are not verified inside this wrapper."
     }
   ],
   "passed": true,
