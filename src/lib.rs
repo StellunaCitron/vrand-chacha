@@ -109,6 +109,9 @@ mod chacha;
 #[cfg(verus_keep_ghost)]
 #[path = "external/ppv_lite86.rs"]
 mod external;
+#[cfg(verus_keep_ghost)]
+#[path = "external/rand_core.rs"]
+mod external_rand_core;
 mod guts;
 
 pub use crate::chacha::{

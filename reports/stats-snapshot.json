@@ -1,13 +1,13 @@
 {
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "files": {
     "chacha.rs": {
       "budget": 2,
       "mainline_apis": 5,
-      "proof_all": 34,
-      "proof_to_exec_ratio": 31.5,
-      "rust_mode": 550,
-      "spec_all": 29,
+      "proof_all": 83,
+      "proof_to_exec_ratio": 64.0,
+      "rust_mode": 620,
+      "spec_all": 45,
       "trusted": 0,
       "unplanned": 0,
       "unverified": 0,
@@ -57,6 +57,20 @@
       "verified_exec": 0,
       "verified_pct": 0.0
     },
+    "external/rand_core.rs": {
+      "budget": 0,
+      "mainline_apis": 0,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 89.0,
+      "rust_mode": 28,
+      "spec_all": 89,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 0,
+      "verified_exec": 0,
+      "verified_pct": 0.0
+    },
     "guts.rs": {
       "budget": 128,
       "mainline_apis": 7,
@@ -76,7 +90,7 @@
       "mainline_apis": 0,
       "proof_all": 0,
       "proof_to_exec_ratio": 0.0,
-      "rust_mode": 39,
+      "rust_mode": 42,
       "spec_all": 0,
       "trusted": 0,
       "unplanned": 0,
@@ -100,14 +114,14 @@
       "verified_pct": 0.0
     }
   },
-  "sha": "a51e50c2cae9a65e5a5c06cf6ad01b76360ea6ae",
+  "sha": "22380db4213a5e67d9d50c31bb4d84a96407b178",
   "totals": {
     "budget": 130,
     "mainline_apis": 12,
-    "proof_all": 389,
-    "proof_to_exec_ratio": 7.339,
-    "rust_mode": 794,
-    "spec_all": 455,
+    "proof_all": 438,
+    "proof_to_exec_ratio": 8.678,
+    "rust_mode": 895,
+    "spec_all": 560,
     "trusted": 15,
     "unplanned": 0,
     "unverified": 0,

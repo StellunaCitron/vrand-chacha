@@ -10,6 +10,14 @@
     },
     {
       "allowed": true,
+      "context": "#[verifier::external_body] #[verifier::reject_recursive_types(G)] pub struct ExBlockRng<G: Generator>(BlockRng<G>)",
+      "file": "src/external/rand_core.rs",
+      "kind": "external_body",
+      "line": 45,
+      "reason": "rand_core 0.10.1 block.rs:114-136: private results and public core are observed only via opaque projections. Drop delegates to Generator::drop; destructor behavior is not verified."
+    },
+    {
+      "allowed": true,
       "context": "#[verifier::external_body] fn dispatch_wide(state: &ChaCha, drounds: u32) -> WideBatch",
       "file": "src/guts.rs",
       "kind": "external_body",

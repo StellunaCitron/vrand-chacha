@@ -8,6 +8,8 @@
 
 //! The ChaCha random number generator.
 
+#[cfg(verus_keep_ghost)]
+use crate::external_rand_core::*;
 use vstd::prelude::*;
 
 use crate::guts::ChaCha;
@@ -27,6 +29,12 @@ const BUF_BLOCKS: u8 = 4;
 const BLOCK_WORDS: u8 = 16;
 
 verus! {
+pub open spec fn buffer_wf<G: Generator<Output = [u32; 64]>>(a: BlockRng<G>) -> bool {
+    &&& 1 <= index(a) <= 64
+    &&& index(a) < 64 ==> exists |prev: G, out: [u32; 64]|
+        #[trigger] prev.generated(&spec_block_core(a), &out) && stored(a, out, index(a))
+}
+
 spec fn raw_word_pos(counter: u64, offset: usize) -> int {
     let start = if offset == 0 { counter } else { vstd::wrapping::u64_specs::wrapping_sub(counter, 4) };
     start as int * 16 + offset
@@ -58,6 +66,19 @@ macro_rules! chacha_impl {
             fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
                 write!(f, "ChaChaXCore {{}}")
             }
+        }
+
+        verus! {
+        #[cfg(verus_keep_ghost)]
+        impl GeneratorSpecImpl for $ChaChaXCore {
+            open spec fn generated(&self, next: &Self, out: &Self::Output) -> bool {
+                &&& next.spec_seed() == self.spec_seed()
+                &&& next.spec_nonce() == self.spec_nonce()
+                &&& next.spec_block_pos() == (self.spec_block_pos() + 4) as u64
+                &&& out@ == crate::guts::spec_refill4(self.spec_seed(),
+                    self.spec_block_pos(), self.spec_nonce(), $rounds as nat)
+            }
+        }
         }
 
         #[verus_verify]
@@ -137,14 +158,43 @@ macro_rules! chacha_impl {
         /// [^2]: [eSTREAM: the ECRYPT Stream Cipher Project](
         ///       http://www.ecrypt.eu.org/stream/)
         #[derive(Clone, Debug)]
+        #[verus_verify]
         pub struct $ChaChaXRng {
             rng: BlockRng<$ChaChaXCore>,
         }
 
+        verus! {
+        #[cfg(verus_keep_ghost)]
+        impl vstd::std_specs::convert::FromSpecImpl<$ChaChaXCore> for $ChaChaXRng {
+            open spec fn obeys_from_spec() -> bool { true }
+            closed spec fn from_spec(core: $ChaChaXCore) -> Self {
+                Self { rng: spec_new(core) }
+            }
+        }
+
+        impl $ChaChaXRng {
+            /// Opaque block state used by the output transition relations.
+            pub closed spec fn spec_rng(&self) -> BlockRng<$ChaChaXCore> { self.rng }
+            /// Core positioned just after the current window.
+            pub open spec fn spec_core(&self) -> $ChaChaXCore { spec_block_core(self.spec_rng()) }
+            /// Next word slot; 64 denotes an exhausted window.
+            pub open spec fn spec_index(&self) -> int { index(self.spec_rng()) }
+            /// A live window has the complete tail of a four-block generation
+            /// ending at this core. Slot zero holds the cursor, not a word.
+            pub open spec fn spec_buffer_wf(&self) -> bool {
+                buffer_wf(self.spec_rng())
+            }
+        }
+        }
+
+        #[verus_verify]
         impl SeedableRng for $ChaChaXRng {
             type Seed = [u8; 32];
 
             #[inline]
+            #[verus_spec(r => ensures r.spec_buffer_wf(), r.spec_index() == 64,
+                r.spec_core().spec_seed() == seed, r.spec_core().spec_nonce() == 0,
+                r.spec_core().spec_block_pos() == 0)]
             fn from_seed(seed: Self::Seed) -> Self {
                 let core = $ChaChaXCore::from_seed(seed);
                 Self {
@@ -153,21 +203,41 @@ macro_rules! chacha_impl {
             }
         }
 
+        #[verus_verify]
         impl TryRng for $ChaChaXRng {
             type Error = Infallible;
 
             #[inline]
+            #[verus_spec(r => requires old(self).spec_buffer_wf(),
+                ensures final(self).spec_buffer_wf(), r.is_ok(),
+                word_step(old(self).spec_rng(), final(self).spec_rng(), r.unwrap()))]
             fn try_next_u32(&mut self) -> Result<u32, Infallible> {
+                proof! {
+                    lemma_word_step(self.rng);
+                }
                 Ok(self.rng.next_word())
             }
 
             #[inline]
+            #[verus_spec(r => requires old(self).spec_buffer_wf(),
+                ensures final(self).spec_buffer_wf(), r.is_ok(),
+                double_step(old(self).spec_rng(), final(self).spec_rng(), r.unwrap()))]
             fn try_next_u64(&mut self) -> Result<u64, Infallible> {
+                proof! {
+                    lemma_double_step(self.rng);
+                }
                 Ok(self.rng.next_u64_from_u32())
             }
 
             #[inline]
+            #[verus_spec(r => requires old(self).spec_buffer_wf(),
+                ensures final(self).spec_buffer_wf(), r == Ok(()),
+                final(bytes)@.len() == old(bytes)@.len(),
+                fill_step(old(self).spec_rng(), final(self).spec_rng(), final(bytes)@))]
             fn try_fill_bytes(&mut self, bytes: &mut [u8]) -> Result<(), Infallible> {
+                proof! {
+                    lemma_fill_step(self.rng);
+                }
                 Ok(self.rng.fill_bytes(bytes))
             }
         }
@@ -240,7 +310,10 @@ macro_rules! chacha_impl {
 
         impl TryCryptoRng for $ChaChaXRng {}
 
+        #[verus_verify]
         impl From<$ChaChaXCore> for $ChaChaXRng {
+            #[verus_spec(r => ensures r.spec_core() == core, r.spec_index() == 64,
+                r.spec_buffer_wf())]
             fn from(core: $ChaChaXCore) -> Self {
                 $ChaChaXRng {
                     rng: BlockRng::new(core),
@@ -703,4 +776,71 @@ proof fn lemma_buffered_wrap(offset: usize)
     requires 16 <= offset < 64,
     ensures raw_word_pos(3, offset) == 0x10_0000_0000_0000_0000 + offset - 16,
 {}
+}
+
+verus! {
+proof fn lemma_tail<G: Generator<Output = [u32; 64]>>(a: BlockRng<G>, b: BlockRng<G>)
+    requires buffer_wf(a), index(a) < 64, 1 <= index(b) <= 64,
+        spec_block_core(a) == spec_block_core(b), stored(b, spec_block_results(a), index(b)),
+    ensures buffer_wf(b),
+{
+    let (prev, out) = choose |prev: G, out: [u32; 64]|
+        #[trigger] prev.generated(&spec_block_core(a), &out) && stored(a, out, index(a));
+    assert(prev.generated(&spec_block_core(b), &out));
+}
+
+proof fn lemma_refilled<G: Generator<Output = [u32; 64]>>(prev: G, b: BlockRng<G>, out: [u32; 64])
+    requires 1 <= index(b) <= 64, prev.generated(&spec_block_core(b), &out), stored(b, out, index(b)),
+    ensures buffer_wf(b),
+{}
+
+proof fn lemma_word_step<G: Generator<Output = [u32; 64]>>(a: BlockRng<G>)
+    requires buffer_wf(a),
+    ensures forall |b: BlockRng<G>, v: u32| #[trigger] word_step(a, b, v) ==> buffer_wf(b),
+{
+    assert forall |b: BlockRng<G>, v: u32| #[trigger] word_step(a, b, v) implies buffer_wf(b) by {
+        if index(a) < 64 {
+            lemma_tail(a, b);
+        } else {
+            assert(exists |out: [u32; 64]| #[trigger] spec_block_core(a).generated(&spec_block_core(b), &out)
+                && stored(b, out, index(b)));
+            let out = choose |out: [u32; 64]| #[trigger] spec_block_core(a).generated(&spec_block_core(b), &out)
+                && stored(b, out, index(b));
+            lemma_refilled(spec_block_core(a), b, out);
+        }
+    }
+}
+
+proof fn lemma_double_step<G: Generator<Output = [u32; 64]>>(a: BlockRng<G>)
+    requires buffer_wf(a),
+    ensures forall |b: BlockRng<G>, v: u64| #[trigger] double_step(a, b, v) ==> buffer_wf(b),
+{
+    assert forall |b: BlockRng<G>, v: u64| #[trigger] double_step(a, b, v) implies buffer_wf(b) by {
+        if index(a) < 63 {
+            lemma_tail(a, b);
+        } else {
+            assert(exists |out: [u32; 64]| #[trigger] spec_block_core(a).generated(&spec_block_core(b), &out)
+                && stored(b, out, index(b)));
+            let out = choose |out: [u32; 64]| #[trigger] spec_block_core(a).generated(&spec_block_core(b), &out)
+                && stored(b, out, index(b));
+            lemma_refilled(spec_block_core(a), b, out);
+        }
+    }
+}
+
+proof fn lemma_fill_step<G: Generator<Output = [u32; 64]>>(a: BlockRng<G>)
+    requires buffer_wf(a),
+    ensures forall |b: BlockRng<G>, v: Seq<u8>| #[trigger] fill_step(a, b, v) ==> buffer_wf(b),
+{
+    assert forall |b: BlockRng<G>, v: Seq<u8>| #[trigger] fill_step(a, b, v) implies buffer_wf(b) by {
+        if v.len() > 0 {
+            if index(a) + (v.len() + 3) / 4 <= 64 {
+                lemma_tail(a, b);
+            } else {
+                assert(exists |prev: G, out: [u32; 64]| #[trigger] prev.generated(&spec_block_core(b), &out)
+                    && stored(b, out, index(b)));
+            }
+        }
+    }
+}
 }
