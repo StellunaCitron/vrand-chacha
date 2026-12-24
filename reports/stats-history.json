@@ -142,5 +142,41 @@
       "verified_exec": 115,
       "verified_pct": 88.46
     }
+  },
+  {
+    "date": "2026-12-24",
+    "sha": "dba224540b3ee1d76f12bf8bb4c93aa243a89b0f",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 442,
+      "proof_to_exec_ratio": 8.722,
+      "rust_mode": 888,
+      "spec_all": 561,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
+  },
+  {
+    "date": "2026-12-24",
+    "sha": "c40c001fd68e7cbae6dfb95793909d2dfc816213",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 440,
+      "proof_to_exec_ratio": 8.774,
+      "rust_mode": 922,
+      "spec_all": 569,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
   }
 ]

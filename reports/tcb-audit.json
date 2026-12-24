@@ -21,7 +21,7 @@
       "context": "#[verifier::external_body] fn dispatch_wide(state: &ChaCha, drounds: u32) -> WideBatch",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 592,
+      "line": 615,
       "reason": "The entire dispatch_wide body is trusted, including dispatch! feature checks, unsafe target_feature/instance glue, and the concrete call to refill_wide_impl. State is borrowed read-only and WideBatch is returned by value. The generic refill_wide_impl is verified under explicit operator, counter, and refill laws. Neither concrete dispatch nor satisfaction of those preconditions by the selected Machine is verified."
     },
     {
@@ -29,7 +29,7 @@
       "context": "#[verifier::external_body] fn get_seed(state: &ChaCha) -> [u8",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 716,
+      "line": 743,
       "reason": "The entire upstream get_seed dispatch_light128! body is trusted, including Machine selection, unpacking state.b and state.c and writing their little-endian bytes into the two halves of the returned 32-byte seed."
     }
   ],
