@@ -71,7 +71,7 @@ reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. Store extensio
 file = "src/external/ppv_lite86.rs"
 kind = "external_trait_specification"
 symbol = "ExMachine"
-reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. Machine::vec delegates to MultiLane. Machine::unpack preserves the first 128 bits for vec128_storage and the complete view only on explicit opt-in."
+reason = "ppv-lite86 0.2.21 src/types.rs:246-264,280-285. Machine::vec delegates to MultiLane. Machine::unpack preserves the first 128 bits for vec128_storage and the complete view only on explicit opt-in. For 128-bit vectors, Machine::read_le decodes exactly 16 bytes into four little-endian u32 words."
 
 [[tcb.allow]]
 file = "src/external/ppv_ops.rs"

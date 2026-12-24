@@ -97,6 +97,7 @@ pub open spec fn spec_refill4(seed: [u8; 32], pos: u64, nonce: u64, drounds: nat
     Seq::new(64, |index: int| spec_chacha_block(seed, (pos + index / 16) as u64, nonce, drounds)[index % 16])
 }
 }
+
 #[derive(Clone, PartialEq, Eq)]
 #[verus_verify]
 pub struct ChaCha {
@@ -104,6 +105,7 @@ pub struct ChaCha {
     pub(crate) c: vec128_storage,
     pub(crate) d: vec128_storage,
 }
+
 #[derive(Clone)]
 #[verus_verify]
 pub struct State<V> {
@@ -112,12 +114,14 @@ pub struct State<V> {
     pub(crate) c: V,
     pub(crate) d: V,
 }
+
 verus! {
 #[verifier::opaque]
-pub(crate) closed spec fn round_word<V>(s: State<V>, i: int) -> (u32,u32,u32,u32) {
+pub(crate) closed spec fn round_word<V>(s: State<V>, i: int) -> (u32, u32, u32, u32) {
     spec_quarter_round(spec_lanes4(s.a)[i], spec_lanes4(s.b)[i], spec_lanes4(s.c)[i], spec_lanes4(s.d)[i])
 }
 }
+
 /* Origin Rust: pub(crate) fn round<V: ArithOps + BitOps32>(mut x: State<V>) -> State<V>
 Verus uses the operator traits directly and needs an immutable input for the postcondition.
 The explicit bounds spell out the operations from ppv-lite86 types.rs:12-40.
@@ -125,17 +129,20 @@ No concrete dispatch type is yet proved to discharge the operator obligations.
 */
 #[verus_verify]
 #[verus_spec(r =>
-    requires ops::width(input,spec_lanes4(input.a).len()),
+    requires ops::width(input, spec_lanes4(input.a).len()),
         ops::ops::<V>(spec_lanes4(input.a).len()),
-    ensures ops::width(r,spec_lanes4(input.a).len()),
-        forall|i:int| 0 <= i < spec_lanes4(input.a).len() ==> #[trigger] ops::at(r,i) == round_word(input,i))]
+    ensures ops::width(r, spec_lanes4(input.a).len()),
+        forall|i: int| 0 <= i < spec_lanes4(input.a).len() ==> #[trigger] ops::at(r, i) == round_word(input, i))]
 #[inline(always)]
 pub(crate) fn round<
     V: Copy + core::ops::AddAssign + core::ops::BitXor<Output = V> + ppv_lite86::RotateEachWord32,
 >(
     input: State<V>,
 ) -> State<V> {
-    proof! { reveal(round_word); reveal(ops::ops); }
+    proof! {
+        reveal(round_word);
+        reveal(ops::ops);
+    }
     let mut x = input;
     x.a += x.b;
     x.d = (x.d ^ x.a).rotate_each_word_right16();
@@ -159,9 +166,9 @@ Keep x immutable for the postcondition and apply the same shuffles to a local co
     spec_shuffle_lane_1230(spec_lanes4(result.b)) == spec_lanes4(x.b),
     spec_shuffle_lane_2301(spec_lanes4(result.c)) == spec_lanes4(x.c),
     spec_shuffle_lane_3012(spec_lanes4(result.d)) == spec_lanes4(x.d),
-    spec_lanes4(x.b).len() == 16 ==> mapping16(spec_lanes4(x.b),spec_lanes4(result.b),1),
-    spec_lanes4(x.c).len() == 16 ==> mapping16(spec_lanes4(x.c),spec_lanes4(result.c),2),
-    spec_lanes4(x.d).len() == 16 ==> mapping16(spec_lanes4(x.d),spec_lanes4(result.d),3))]
+    spec_lanes4(x.b).len() == 16 ==> mapping16(spec_lanes4(x.b), spec_lanes4(result.b), 1),
+    spec_lanes4(x.c).len() == 16 ==> mapping16(spec_lanes4(x.c), spec_lanes4(result.c), 2),
+    spec_lanes4(x.d).len() == 16 ==> mapping16(spec_lanes4(x.d), spec_lanes4(result.d), 3))]
 #[inline(always)]
 pub(crate) fn diagonalize<V: LaneWords4>(x: State<V>) -> State<V> {
     proof! {
@@ -190,9 +197,9 @@ Keep x immutable for the postcondition and apply the same inverse shuffles to a 
     spec_shuffle_lane_3012(spec_lanes4(result.b)) == spec_lanes4(x.b),
     spec_shuffle_lane_2301(spec_lanes4(result.c)) == spec_lanes4(x.c),
     spec_shuffle_lane_1230(spec_lanes4(result.d)) == spec_lanes4(x.d),
-    spec_lanes4(x.b).len() == 16 ==> mapping16(spec_lanes4(x.b),spec_lanes4(result.b),3),
-    spec_lanes4(x.c).len() == 16 ==> mapping16(spec_lanes4(x.c),spec_lanes4(result.c),2),
-    spec_lanes4(x.d).len() == 16 ==> mapping16(spec_lanes4(x.d),spec_lanes4(result.d),1))]
+    spec_lanes4(x.b).len() == 16 ==> mapping16(spec_lanes4(x.b), spec_lanes4(result.b), 3),
+    spec_lanes4(x.c).len() == 16 ==> mapping16(spec_lanes4(x.c), spec_lanes4(result.c), 2),
+    spec_lanes4(x.d).len() == 16 ==> mapping16(spec_lanes4(x.d), spec_lanes4(result.d), 1))]
 #[inline(always)]
 pub(crate) fn undiagonalize<V: LaneWords4>(x: State<V>) -> State<V> {
     proof! {
@@ -209,9 +216,10 @@ pub(crate) fn undiagonalize<V: LaneWords4>(x: State<V>) -> State<V> {
     st.d = st.d.shuffle_lane_words3012();
     st
 }
+
 verus! {
 pub(crate) open spec fn pair(words: Seq<u32>, i: int) -> u64 {
-    ((words[i+1] as u64) << 32) | (words[i] as u64)
+    ((words[i + 1] as u64) << 32) | (words[i] as u64)
 }
 impl ChaCha {
     pub closed spec fn spec_seed(&self) -> [u8; 32] {
@@ -251,7 +259,8 @@ impl ChaCha {
     #[verus_spec(ensures final(self).spec_seed() == old(self).spec_seed(),
         final(self).spec_nonce() == old(self).spec_nonce(),
         final(self).spec_block_pos() == (old(self).spec_block_pos() + 4) as u64,
-        final(out)@ == spec_refill4(old(self).spec_seed(), old(self).spec_block_pos(), old(self).spec_nonce(), drounds as nat))]
+        final(out)@ == spec_refill4(old(self).spec_seed(), old(self).spec_block_pos(),
+            old(self).spec_nonce(), drounds as nat))]
     pub fn refill4(&mut self, drounds: u32, out: &mut [u32; BUFSZ]) {
         /* Origin Rust: refill_wide(self, drounds, out)
         The dispatcher borrows the state read-only, so refill4 replaces only self.d
@@ -277,7 +286,8 @@ impl ChaCha {
     }
     #[inline(always)]
     #[verus_spec(ensures final(self).spec_nonce() == value,
-        final(self).spec_seed() == old(self).spec_seed(), final(self).spec_block_pos() == old(self).spec_block_pos())]
+        final(self).spec_seed() == old(self).spec_seed(),
+        final(self).spec_block_pos() == old(self).spec_block_pos())]
     pub fn set_nonce(&mut self, value: u64) {
         set_stream_param(self, STREAM_PARAM_NONCE, value)
     }
@@ -292,6 +302,7 @@ impl ChaCha {
         get_seed(self)
     }
 }
+
 verus! {
 proof fn join_halves(value: u64)
     ensures ((((value >> 32) as u32 as u64) << 32) | (value as u32 as u64)) == value,
@@ -299,9 +310,17 @@ proof fn join_halves(value: u64)
     assert(((((value >> 32) as u32 as u64) << 32) | (value as u32 as u64)) == value) by (bit_vector);
 }
 }
+
 // This implementation is platform-independent.
 /* Origin Rust:
-fn add_pos<Mach: Machine>(_m: Mach, d0: Mach::u32x4, i: u64) -> Mach::u32x4
+#[cfg(target_endian = "big")]
+fn add_pos<Mach: Machine>(_m: Mach, d0: Mach::u32x4, i: u64) -> Mach::u32x4 {
+    let pos0 = ((d0.extract(1) as u64) << 32) | d0.extract(0) as u64;
+    let pos = pos0.wrapping_add(i);
+    d0.insert((pos >> 32) as u32, 1).insert(pos as u32, 0)
+}
+
+#[cfg(target_endian = "little")]
 fn add_pos<Mach: Machine>(m: Mach, d: Mach::u32x4, i: u64) -> Mach::u32x4 {
     let d0: Mach::u64x2 = m.unpack(d.into());
     let incr = m.vec([i, 0]);
@@ -311,7 +330,7 @@ Use the platform-independent extract/insert implementation on both endiannesses
 so the proof can track the wrapping low pair and unchanged nonce by word index.
 */
 #[verus_verify]
-#[verus_spec(r => ensures pair(spec_vec4(r),0) == (pair(spec_vec4(d),0) + i) as u64,
+#[verus_spec(r => ensures pair(spec_vec4(r), 0) == (pair(spec_vec4(d), 0) + i) as u64,
     spec_vec4(r)[2] == spec_vec4(d)[2], spec_vec4(r)[3] == spec_vec4(d)[3])]
 #[inline(always)]
 fn add_pos<V: Vec4<u32> + Copy>(d: V, i: u64) -> V {
@@ -324,6 +343,7 @@ fn add_pos<V: Vec4<u32> + Copy>(d: V, i: u64) -> V {
     }
     d.insert((pos >> 32) as u32, 1).insert(pos as u32, 0)
 }
+
 // Only 128-bit storage has the original unconditional four-word view.
 // The wide path must explicitly discharge StoreSpec::preserves_words.
 verus! {
@@ -349,10 +369,10 @@ Use add_pos for each offset to reuse its counter and nonce postcondition.
 */
 #[verus_verify]
 #[verus_spec(r =>
-    requires <Q as crate::external::LanesSpec<[U;4]>>::obeys_lanes(),
-        forall|a:[U;4]| #[trigger] <Q as crate::external::LanesSpec<[U;4]>>::lanes(a)
-            == Seq::new(16, |i:int| spec_vec4(a[i/4])[i%4]),
-    ensures spec_lanes4(r).len()==16,
+    requires <Q as crate::external::LanesSpec<[U; 4]>>::obeys_lanes(),
+        forall|a: [U; 4]| #[trigger] <Q as crate::external::LanesSpec<[U; 4]>>::lanes(a)
+            == Seq::new(16, |i: int| spec_vec4(a[i / 4])[i % 4]),
+    ensures spec_lanes4(r).len() == 16,
         ops::words(spec_lanes4(r)) == ops::counters(spec_vec4(d)))]
 fn d0123_be<Mach: Machine, U, Q>(m: Mach, d: vec128_storage) -> Q
 where
@@ -381,8 +401,8 @@ Keep the original types at the call site and check the body parametrically.
 #[cfg(target_endian = "little")]
 #[verus_verify]
 #[verus_spec(r =>
-    requires ops::counter_ops::<V,W,S,O>(),
-    ensures spec_lanes4(r).len()==16,
+    requires ops::counter_ops::<V, W, S, O>(),
+    ensures spec_lanes4(r).len() == 16,
         ops::words(spec_lanes4(r)) == ops::counters(spec_vec4(d)))]
 fn d0123<Mach: Machine, V, W, S: SimdStorage, O>(m: Mach, d: vec128_storage) -> O
 where
@@ -393,7 +413,7 @@ where
     let d0: V = m.unpack(d);
     let incr = W::from_lanes([m.vec([0, 0]), m.vec([1, 0]), m.vec([2, 0]), m.vec([3, 0])]);
     proof! {
-        assert(ops::words(spec_lanes4(incr)) =~= seq![0u64,0,1,0,2,0,3,0]);
+        assert(ops::words(spec_lanes4(incr)) =~= seq![0u64, 0, 1, 0, 2, 0, 3, 0]);
     }
     let result: O = m.unpack::<S, _>((W::from_lanes([d0, d0, d0, d0]) + incr).into());
     proof! {
@@ -416,7 +436,7 @@ struct WideBatch {
 #[inline(always)]
 #[verus_verify]
 #[verus_spec(batch =>
-    requires ops::refill_ops::<U,Q>(), ops::counter_ops::<V,W,S,Q>(), ops::ops::<Q>(16),
+    requires ops::refill_ops::<U, Q>(), ops::counter_ops::<V, W, S, Q>(), ops::ops::<Q>(16),
     ensures refill::batch_ok(batch, *state, drounds as nat))]
 /* Origin Rust:
 fn refill_wide_impl<Mach: Machine>(m: Mach, state: &mut ChaCha, drounds: u32, out: &mut [u32; BUFSZ])
@@ -458,17 +478,17 @@ where
         d: d0123::<Mach, V, W, S, Q>(m, state.d),
     };
     proof! {
-        assert(spec_vec4(k) =~= seq![0x61707865u32,0x3320646eu32,0x79622d32u32,0x6b206574u32]);
-        refill::repeated(k,x.a);
-        refill::repeated(b,x.b);
-        refill::repeated(c,x.c);
-        refill::begin(x,*state,drounds as nat);
-        assert(ops::width(x,16));
+        assert(spec_vec4(k) =~= seq![0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32]);
+        refill::repeated(k, x.a);
+        refill::repeated(b, x.b);
+        refill::repeated(c, x.c);
+        refill::begin(x, *state, drounds as nat);
+        assert(ops::width(x, 16));
     }
     #[verus_spec(invariant
         ops::ops::<Q>(16),
-        ops::width(x,16),
-        refill::progress(x,*state,drounds as nat,(drounds-_i) as nat),
+        ops::width(x, 16),
+        refill::progress(x, *state, drounds as nat, (drounds - _i) as nat),
     )]
     /* Origin Rust: for _ in 0..drounds { x = round(x); x = undiagonalize(round(diagonalize(x))); }
     Name the loop index for the invariant and intermediate values for the
@@ -480,7 +500,9 @@ where
         let rotated = round(diagonal);
         let next = undiagonalize(rotated);
         proof! {
-            refill::step(x,col,diagonal,rotated,next,*state,drounds as nat,(drounds-_i) as nat);
+            refill::step(
+                x, col, diagonal, rotated, next, *state, drounds as nat, (drounds - _i) as nat
+            );
         }
         x = next;
     }
@@ -500,10 +522,10 @@ where
             spec_lanes4(sums.0), spec_lanes4(sums.1), spec_lanes4(sums.2), spec_lanes4(sums.3),
             (spec_lanes4(results.0), spec_lanes4(results.1), spec_lanes4(results.2), spec_lanes4(results.3)),
         );
-        assert(spec_lanes4(results.0) == refill::result_row(x,kk,sb,sc,sd,0));
-        assert(spec_lanes4(results.1) == refill::result_row(x,kk,sb,sc,sd,1));
-        assert(spec_lanes4(results.2) == refill::result_row(x,kk,sb,sc,sd,2));
-        assert(spec_lanes4(results.3) == refill::result_row(x,kk,sb,sc,sd,3));
+        assert(spec_lanes4(results.0) == refill::result_row(x, kk, sb, sc, sd, 0));
+        assert(spec_lanes4(results.1) == refill::result_row(x, kk, sb, sc, sd, 1));
+        assert(spec_lanes4(results.2) == refill::result_row(x, kk, sb, sc, sd, 2));
+        assert(spec_lanes4(results.3) == refill::result_row(x, kk, sb, sc, sd, 3));
     }
     /* Origin Rust:
     let results = Mach::u32x4x4::transpose4(x.a + kk, x.b + sb, x.c + sc, x.d + sd);
@@ -524,17 +546,17 @@ where
     ];
     let first = sd.to_lanes()[0];
     proof! {
-        refill::repeated(k,kk);
-        refill::repeated(sb0,sb);
-        refill::repeated(sc0,sc);
-        assert forall|j:int| 0 <= j < 4 implies #[trigger] blocks[j]@
-            == spec_chacha_block(state.spec_seed(), (state.spec_block_pos()+j) as u64,
-                                 state.spec_nonce(), drounds as nat) by {
-            refill::finish_lane(x,kk,sb,sc,sd,*state,drounds as nat,j);
+        refill::repeated(k, kk);
+        refill::repeated(sb0, sb);
+        refill::repeated(sc0, sc);
+        assert forall|j: int| 0 <= j < 4 implies #[trigger] blocks[j]@
+            == spec_chacha_block(state.spec_seed(), (state.spec_block_pos() + j) as u64,
+                state.spec_nonce(), drounds as nat) by {
+            refill::finish_lane(x, kk, sb, sc, sd, *state, drounds as nat, j);
             assert(j == 0 || j == 1 || j == 2 || j == 3);
         }
-        assert(spec_vec4(first) =~= spec_lanes4(sd).subrange(0,4));
-        refill::first_lane(spec_lanes4(sd),*state,spec_vec4(first));
+        assert(spec_vec4(first) =~= spec_lanes4(sd).subrange(0, 4));
+        refill::first_lane(spec_lanes4(sd), *state, spec_vec4(first));
         reveal(ChaCha::spec_seed);
         reveal(ChaCha::spec_block_pos);
         reveal(ChaCha::spec_nonce);
@@ -556,7 +578,8 @@ Verus can check the output assembly separately from CPU-feature dispatch.
 #[verus_verify]
 #[verus_spec(next => ensures pair(spec_vec4(next), 0) == (state.spec_block_pos() + 4) as u64,
         pair(spec_vec4(next), 2) == state.spec_nonce(),
-        final(out)@ == spec_refill4(state.spec_seed(), state.spec_block_pos(), state.spec_nonce(), drounds as nat))]
+        final(out)@ == spec_refill4(state.spec_seed(), state.spec_block_pos(),
+            state.spec_nonce(), drounds as nat))]
 #[inline(always)]
 fn refill_wide(state: &ChaCha, drounds: u32, out: &mut [u32; BUFSZ]) -> vec128_storage {
     let batch = dispatch_wide(state, drounds);
@@ -565,10 +588,10 @@ fn refill_wide(state: &ChaCha, drounds: u32, out: &mut [u32; BUFSZ]) -> vec128_s
     out[32..48].copy_from_slice(&batch.blocks[2]);
     out[48..64].copy_from_slice(&batch.blocks[3]);
     proof! {
-        assert(out@.subrange(0,16) =~= batch.blocks[0]@);
-        assert(out@.subrange(16,32) =~= batch.blocks[1]@);
-        assert(out@.subrange(32,48) =~= batch.blocks[2]@);
-        assert(out@.subrange(48,64) =~= batch.blocks[3]@);
+        assert(out@.subrange(0, 16) =~= batch.blocks[0]@);
+        assert(out@.subrange(16, 32) =~= batch.blocks[1]@);
+        assert(out@.subrange(32, 48) =~= batch.blocks[2]@);
+        assert(out@.subrange(48, 64) =~= batch.blocks[3]@);
         refill::finish(batch, *state, drounds as nat, out@);
     }
     batch.next
@@ -640,7 +663,9 @@ dispatch_light128!(m, Mach, {
             .into();
     }
 });
-Repack both pairs to avoid target_feature in the dispatch expansion.
+Verus cannot check the target_feature code generated by dispatch_light128!.
+Read the unchanged pair via get_stream_param and repack both pairs. This
+reuses the trusted get_seed dispatch and its 32-byte encoding for an 8-byte read.
 */
 #[verus_verify]
 #[verus_spec(requires param <= 1,
@@ -676,7 +701,9 @@ dispatch_light128!(m, Mach, {
         ((d.extract((param << 1) | 1) as u64) << 32) | d.extract(param << 1) as u64
     }
 });
-Use the first 16 bytes of get_seed to read d without another dispatch.
+Reuse the trusted get_seed contract instead of trusting a separate dispatch
+wrapper. Its dispatch_light128! encodes d twice as a 32-byte seed. Only the
+requested 8 bytes of the first copy are decoded.
 */
 #[verus_verify]
 #[verus_spec(requires param <= 1, returns if param == 0 { state.spec_block_pos() } else { state.spec_nonce() })]
@@ -696,11 +723,11 @@ fn get_stream_param(state: &ChaCha, param: u32) -> u64 {
         let words = spec_vec4(state.d);
         let i = 2 * param as int;
         assert(i == 0 || i == 2);
-        assert(bytes@.subrange(4*i, 4*i+4) =~= spec_u32_to_le_bytes(words[i]));
-        assert(bytes@.subrange(4*i+4, 4*i+8) =~= spec_u32_to_le_bytes(words[i+1]));
+        assert(bytes@.subrange(4 * i, 4 * i + 4) =~= spec_u32_to_le_bytes(words[i]));
+        assert(bytes@.subrange(4 * i + 4, 4 * i + 8) =~= spec_u32_to_le_bytes(words[i + 1]));
         lemma_little_endian_round_trip(words[i]);
-        lemma_little_endian_round_trip(words[i+1]);
-        assert(low == words[i] && high == words[i+1]);
+        lemma_little_endian_round_trip(words[i + 1]);
+        assert(low == words[i] && high == words[i + 1]);
     }
     ((high as u64) << 32) | low as u64
 }
@@ -764,8 +791,8 @@ proof fn lemma_key_half(state: ChaCha, key: Seq<u8>, start: int, words: Seq<u32>
         let k = (i - start) % 4;
         assert(j == 0 || j == 1 || j == 2 || j == 3);
         assert(k == 0 || k == 1 || k == 2 || k == 3);
-        assert(i == start + 4*j + k);
-        assert(spec_u32_to_le_bytes(words[j]) == key.subrange(start + 4*j, start + 4*j + 4));
+        assert(i == start + 4 * j + k);
+        assert(spec_u32_to_le_bytes(words[j]) == key.subrange(start + 4 * j, start + 4 * j + 4));
         assert(spec_u32_to_le_bytes(words[j])[k] == key[i]);
         assert(seed[i] == spec_u32_byte(words[j], k));
     }
@@ -803,7 +830,8 @@ dispatch_light128!(m, Mach, {
         }
     }
 });
-Decode each key word explicitly so the proof can recover the original bytes.
+Decode each key word explicitly so Verus can recover the original bytes
+without expanding the target_feature code generated by dispatch_light128!.
 */
 #[verus_verify(spinoff_prover)]
 #[verus_spec(result => requires nonce@.len() >= 8,
