@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-23",
+  "date": "2026-12-24",
   "files": {
     "chacha.rs": {
       "budget": 2,
@@ -32,10 +32,10 @@
     "external/ppv_ops.rs": {
       "budget": 0,
       "mainline_apis": 0,
-      "proof_all": 49,
-      "proof_to_exec_ratio": 191.0,
-      "rust_mode": 28,
-      "spec_all": 142,
+      "proof_all": 53,
+      "proof_to_exec_ratio": 197.0,
+      "rust_mode": 29,
+      "spec_all": 144,
       "trusted": 0,
       "unplanned": 0,
       "unverified": 0,
@@ -46,10 +46,10 @@
     "external/ppv_storage.rs": {
       "budget": 0,
       "mainline_apis": 0,
-      "proof_all": 1,
-      "proof_to_exec_ratio": 2.0,
-      "rust_mode": 6,
-      "spec_all": 1,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 0.0,
+      "rust_mode": 5,
+      "spec_all": 0,
       "trusted": 0,
       "unplanned": 0,
       "unverified": 0,
@@ -74,9 +74,9 @@
     "guts.rs": {
       "budget": 128,
       "mainline_apis": 7,
-      "proof_all": 168,
-      "proof_to_exec_ratio": 2.973,
-      "rust_mode": 137,
+      "proof_all": 169,
+      "proof_to_exec_ratio": 2.982,
+      "rust_mode": 130,
       "spec_all": 168,
       "trusted": 15,
       "unplanned": 0,
@@ -114,14 +114,14 @@
       "verified_pct": 0.0
     }
   },
-  "sha": "22380db4213a5e67d9d50c31bb4d84a96407b178",
+  "sha": "d83e7ed22e6dd1a2489413460d9e205eeaba3fa5",
   "totals": {
     "budget": 130,
     "mainline_apis": 12,
-    "proof_all": 438,
-    "proof_to_exec_ratio": 8.678,
-    "rust_mode": 895,
-    "spec_all": 560,
+    "proof_all": 442,
+    "proof_to_exec_ratio": 8.722,
+    "rust_mode": 888,
+    "spec_all": 561,
     "trusted": 15,
     "unplanned": 0,
     "unverified": 0,

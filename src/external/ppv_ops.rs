@@ -230,16 +230,24 @@ pub trait ExVector<T> {
     fn to_scalars(self) -> (r:T) where Self:Sized
         ensures Self::obeys_scalar() ==> r == self.scalars();
 }
-// Only non-x86_64 targets require generic Into to preserve the four words.
-// On x86_64 refill_wide_impl relies on the trusted From<[u32; 4]> specification.
+// The backend must preserve the counter and stream words across the upstream
+// Into conversion. See ppv-lite86 0.2.21 x86_64/sse2.rs:60-65 for the register copy.
+#[verifier::opaque]
 pub(crate) open spec fn packing_ops<U: Into<ppv_lite86::vec128_storage>>() -> bool {
-    #[cfg(target_arch = "x86_64")]
-    { true }
-    #[cfg(not(target_arch = "x86_64"))]
-    {
-        &&& <U as IntoSpec<ppv_lite86::vec128_storage>>::obeys_into_spec()
-        &&& forall|a:U| crate::external::spec_vec4(#[trigger] <U as IntoSpec<ppv_lite86::vec128_storage>>::into_spec(a)) == crate::external::spec_vec4(a)
-    }
+    &&& <U as IntoSpec<ppv_lite86::vec128_storage>>::obeys_into_spec()
+    &&& forall|a: U| crate::external::spec_vec4(
+        #[trigger] <U as IntoSpec<ppv_lite86::vec128_storage>>::into_spec(a)
+    ) == crate::external::spec_vec4(a)
+}
+
+pub(crate) proof fn lemma_pack_lane<U: Into<ppv_lite86::vec128_storage>>(lane: U)
+    requires packing_ops::<U>(),
+    ensures
+        <U as IntoSpec<ppv_lite86::vec128_storage>>::obeys_into_spec(),
+        crate::external::spec_vec4(<U as IntoSpec<ppv_lite86::vec128_storage>>::into_spec(lane))
+            == crate::external::spec_vec4(lane),
+{
+    reveal(packing_ops);
 }
 
 pub(crate) open spec fn refill_ops<U,Q>() -> bool

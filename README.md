@@ -13,7 +13,7 @@ Partial Verus verification of rand_chacha 0.10.0. The reference source is in ups
 
 ## Trust and limits
 
-The remaining two dispatch wrappers in src/guts.rs (`dispatch_wide` and `get_seed`) and the opaque SIMD storage and BlockRng declarations remain trusted (4 audited `external_body` hits, 0 violations). Runtime CPU-feature selection and the concrete backends' satisfaction of the operator, counter, refill, and transpose laws remain outside the proof. On x86_64 the refill uses pack_words and the external specification for vec128_storage::from([u32; 4]). Other targets use the existing conditional Into law. The external contracts are listed in verikit.toml.
+The remaining two dispatch wrappers in src/guts.rs (`dispatch_wide` and `get_seed`) and the opaque SIMD storage and BlockRng declarations remain trusted (4 audited `external_body` hits, 0 violations). Runtime CPU-feature selection and the concrete backends' satisfaction of the operator, counter, refill, and transpose laws remain outside the proof. Refill uses the upstream `Into<vec128_storage>` conversion on all targets. The generic proof requires this conversion to preserve the four counter and stream words. Concrete backends, including x86_64, must satisfy this condition. The x86_64 array conversion specification still supports initialization and stream updates. The external contracts are listed in verikit.toml.
 
 `src/external/rand_core.rs` models the locked crates.io rand_core 0.10.1, without an overlay. Its BlockRng contracts are trusted for 64 u32 words, not proofs of dependency code. Verus handles Rust 1.100’s `Infallible` (`!`) directly.
 

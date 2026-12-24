@@ -3,22 +3,22 @@
   "modules": [
     {
       "module": "guts::refill",
-      "ms": 3654,
+      "ms": 4424,
       "rlimit": 15391392
     },
     {
       "module": "guts",
-      "ms": 4731,
-      "rlimit": 12910601
+      "ms": 5266,
+      "rlimit": 12751308
     },
     {
       "module": "guts::ops",
-      "ms": 811,
-      "rlimit": 3620011
+      "ms": 916,
+      "rlimit": 4547751
     }
   ],
-  "rlimit": 33415494,
-  "smt_run_ms": 9532,
+  "rlimit": 34164620,
+  "smt_run_ms": 10950,
   "verified": 114,
-  "wall_ms": 6267
+  "wall_ms": 7091
 }

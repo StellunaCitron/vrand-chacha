@@ -12,7 +12,7 @@
 #[cfg(verus_keep_ghost)]
 #[path = "external/ppv_ops.rs"]
 mod ops;
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(verus_keep_ghost, target_arch = "x86_64"))]
 #[path = "external/ppv_storage.rs"]
 mod ppv_storage;
 #[cfg(verus_keep_ghost)]
@@ -299,6 +299,7 @@ proof fn join_halves(value: u64)
     assert(((((value >> 32) as u32 as u64) << 32) | (value as u32 as u64)) == value) by (bit_vector);
 }
 }
+// This implementation is platform-independent.
 /* Origin Rust:
 fn add_pos<Mach: Machine>(_m: Mach, d0: Mach::u32x4, i: u64) -> Mach::u32x4
 fn add_pos<Mach: Machine>(m: Mach, d: Mach::u32x4, i: u64) -> Mach::u32x4 {
@@ -539,9 +540,7 @@ where
         reveal(ChaCha::spec_nonce);
     }
     let next = add_pos(first, 4);
-    #[cfg(target_arch = "x86_64")]
-    let next = ppv_storage::pack_words(next);
-    #[cfg(not(target_arch = "x86_64"))]
+    proof! { ops::lemma_pack_lane(next); }
     let next = next.into();
     WideBatch { blocks, next }
 }
@@ -609,37 +608,27 @@ fn dispatch_wide(state: &ChaCha, drounds: u32) -> WideBatch {
 
 // Single-block, rounds-only; shared by try_apply_keystream for tails shorter than BUFSZ
 // and XChaCha's setup step.
-/* Origin Rust:
 dispatch!(m, Mach, {
-    fn refill_narrow_rounds(state: &mut ChaCha, drounds: u32) -> State<vec128_storage> { ... }
-});
-Keep a named item for file-level verification. The dispatch body is unverified.
-*/
-#[inline]
-fn refill_narrow_rounds(state: &mut ChaCha, drounds: u32) -> State<vec128_storage> {
-    dispatch!(m, Mach, {
-        fn dispatch_inner(state: &mut ChaCha, drounds: u32) -> State<vec128_storage> {
-            let k: Mach::u32x4 = m.vec([0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574]);
-            let mut x = State {
-                a: k,
-                b: m.unpack(state.b),
-                c: m.unpack(state.c),
-                d: m.unpack(state.d),
-            };
-            for _ in 0..drounds {
-                x = round(x);
-                x = undiagonalize(round(diagonalize(x)));
-            }
-            State {
-                a: x.a.into(),
-                b: x.b.into(),
-                c: x.c.into(),
-                d: x.d.into(),
-            }
+    fn refill_narrow_rounds(state: &mut ChaCha, drounds: u32) -> State<vec128_storage> {
+        let k: Mach::u32x4 = m.vec([0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574]);
+        let mut x = State {
+            a: k,
+            b: m.unpack(state.b),
+            c: m.unpack(state.c),
+            d: m.unpack(state.d),
+        };
+        for _ in 0..drounds {
+            x = round(x);
+            x = undiagonalize(round(diagonalize(x)));
         }
-    });
-    dispatch_inner(state, drounds)
-}
+        State {
+            a: x.a.into(),
+            b: x.b.into(),
+            c: x.c.into(),
+            d: x.d.into(),
+        }
+    }
+});
 
 /* Origin Rust:
 dispatch_light128!(m, Mach, {
@@ -870,35 +859,25 @@ fn init_chacha(key: &[u8; 32], nonce: &[u8]) -> ChaCha {
     state
 }
 
-/* Origin Rust:
 dispatch_light128!(m, Mach, {
-    fn init_chacha_x(key: &[u8; 32], nonce: &[u8; 24], rounds: u32) -> ChaCha { ... }
+    fn init_chacha_x(key: &[u8; 32], nonce: &[u8; 24], rounds: u32) -> ChaCha {
+        let key0: Mach::u32x4 = m.read_le(&key[..16]);
+        let key1: Mach::u32x4 = m.read_le(&key[16..]);
+        let nonce0: Mach::u32x4 = m.read_le(&nonce[..16]);
+        let mut state = ChaCha {
+            b: key0.into(),
+            c: key1.into(),
+            d: nonce0.into(),
+        };
+        let x = refill_narrow_rounds(&mut state, rounds);
+        let ctr_nonce1 = [0, 0, read_u32le(&nonce[16..20]), read_u32le(&nonce[20..24])];
+        state.b = x.a;
+        state.c = x.d;
+        state.d = ctr_nonce1.into();
+        state
+    }
 });
-Keep XChaCha setup as a named item for file-level verification. The dispatch
-body is unverified.
-*/
-#[inline]
-fn init_chacha_x(key: &[u8; 32], nonce: &[u8; 24], rounds: u32) -> ChaCha {
-    dispatch_light128!(m, Mach, {
-        fn dispatch_inner(key: &[u8; 32], nonce: &[u8; 24], rounds: u32) -> ChaCha {
-            let key0: Mach::u32x4 = m.read_le(&key[..16]);
-            let key1: Mach::u32x4 = m.read_le(&key[16..]);
-            let nonce0: Mach::u32x4 = m.read_le(&nonce[..16]);
-            let mut state = ChaCha {
-                b: key0.into(),
-                c: key1.into(),
-                d: nonce0.into(),
-            };
-            let x = refill_narrow_rounds(&mut state, rounds);
-            let ctr_nonce1 = [0, 0, read_u32le(&nonce[16..20]), read_u32le(&nonce[20..24])];
-            state.b = x.a;
-            state.c = x.d;
-            state.d = ctr_nonce1.into();
-            state
-        }
-    });
-    dispatch_inner(key, nonce, rounds)
-}
+
 verus! {
 spec fn zero_seed() -> [u8; 32] {
     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
