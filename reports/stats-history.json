@@ -34,5 +34,149 @@
       "verified_exec": 33,
       "verified_pct": 25.38
     }
+  },
+  {
+    "date": "2026-12-20",
+    "sha": "de31def2b8099b32188b09933098ce8b7a7d4e8b",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 827,
+      "proof_to_exec_ratio": 16.615,
+      "rust_mode": 896,
+      "spec_all": 901,
+      "trusted": 26,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 104,
+      "verified_pct": 80.0
+    }
+  },
+  {
+    "date": "2026-12-22",
+    "sha": "264b3a15a0f6bb1461172f15992120a60b08bda9",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 308,
+      "proof_to_exec_ratio": 8.099,
+      "rust_mode": 791,
+      "spec_all": 429,
+      "trusted": 39,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 91,
+      "verified_pct": 70.0
+    }
+  },
+  {
+    "date": "2026-12-22",
+    "sha": "26994877f3d72d6aab082277b8da5ec4f27b9653",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 365,
+      "proof_to_exec_ratio": 6.991,
+      "rust_mode": 792,
+      "spec_all": 439,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
+  },
+  {
+    "date": "2026-12-22",
+    "sha": "a51e50c2cae9a65e5a5c06cf6ad01b76360ea6ae",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 389,
+      "proof_to_exec_ratio": 7.339,
+      "rust_mode": 794,
+      "spec_all": 455,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
+  },
+  {
+    "date": "2026-12-23",
+    "sha": "22380db4213a5e67d9d50c31bb4d84a96407b178",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 438,
+      "proof_to_exec_ratio": 8.678,
+      "rust_mode": 895,
+      "spec_all": 560,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
+  },
+  {
+    "date": "2026-12-24",
+    "sha": "d83e7ed22e6dd1a2489413460d9e205eeaba3fa5",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 442,
+      "proof_to_exec_ratio": 8.722,
+      "rust_mode": 888,
+      "spec_all": 561,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
+  },
+  {
+    "date": "2026-12-24",
+    "sha": "dba224540b3ee1d76f12bf8bb4c93aa243a89b0f",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 442,
+      "proof_to_exec_ratio": 8.722,
+      "rust_mode": 888,
+      "spec_all": 561,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
+  },
+  {
+    "date": "2026-12-24",
+    "sha": "c40c001fd68e7cbae6dfb95793909d2dfc816213",
+    "totals": {
+      "budget": 130,
+      "mainline_apis": 12,
+      "proof_all": 440,
+      "proof_to_exec_ratio": 8.774,
+      "rust_mode": 922,
+      "spec_all": 569,
+      "trusted": 15,
+      "unplanned": 0,
+      "unverified": 0,
+      "verified_apis": 7,
+      "verified_exec": 115,
+      "verified_pct": 88.46
+    }
   }
 ]

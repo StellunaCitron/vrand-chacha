@@ -10,35 +10,125 @@ unplanned = []
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
-symbol = "ChaChaStorage"
-reason = "Opaque upstream state contains SIMD storage unions; its interpretation is confined to the dispatch contracts."
-
-[[tcb.allow]]
-file = "src/guts.rs"
-kind = "external_body"
-symbol = "fn init_chacha"
-reason = "SIMD dispatch loads the key and packs the initial counter and nonce lanes."
-
-[[tcb.allow]]
-file = "src/guts.rs"
-kind = "external_body"
-symbol = "fn refill_wide"
-reason = "Trusts the complete SIMD permutation, feed-forward, transpose, output copies and counter increment."
-
-[[tcb.allow]]
-file = "src/guts.rs"
-kind = "external_body"
-symbol = "fn set_stream_param"
-reason = "SIMD dispatch writes two selected vector lanes and preserves all other lanes."
-
-[[tcb.allow]]
-file = "src/guts.rs"
-kind = "external_body"
-symbol = "fn get_stream_param"
-reason = "SIMD dispatch extracts the selected pair of counter or nonce lanes."
+symbol = "fn dispatch_wide"
+reason = "The entire dispatch_wide body is trusted, including dispatch! feature checks, unsafe target_feature/instance glue, and the concrete call to refill_wide_impl. State is borrowed read-only and WideBatch is returned by value. The generic refill_wide_impl is verified under explicit operator, counter, and refill laws. Neither concrete dispatch nor satisfaction of those preconditions by the selected Machine is verified."
 
 [[tcb.allow]]
 file = "src/guts.rs"
 kind = "external_body"
 symbol = "fn get_seed"
-reason = "SIMD dispatch writes both key vectors in little-endian order."
+reason = "The entire upstream get_seed dispatch_light128! body is trusted, including Machine selection, unpacking state.b and state.c and writing their little-endian bytes into the two halves of the returned 32-byte seed."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_body"
+symbol = "ExVec128Storage"
+reason = "Opaque 128-bit SIMD storage union of ppv-lite86 0.2.21 x86_64/mod.rs:105-117. Observed via spec_lanes4/spec_vec4."
+
+[[tcb.allow]]
+file = "src/external/ppv_storage.rs"
+kind = "external_fn_specification"
+symbol = "ex_vec128_from_words"
+reason = "Trusted ppv-lite86 0.2.21 src/x86_64/mod.rs:132–137 From<[u32; 4]> constructs the union by value with no other writes or panic."
+
+[[tcb.allow]]
+file = "src/external/ppv_ops.rs"
+kind = "external_trait_specification"
+symbol = "ExRotate"
+reason = "ppv-lite86 0.2.21 types.rs RotateEachWord32. Four by-value rotations, conditional on explicit opt-in. No implementation is asserted to satisfy these laws."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExStoreBytes"
+reason = "Existing ppv-lite86 0.2.21 StoreBytes::write_le specification for Store<vec128_storage> + Vec4<u32>. For a 16-byte output slice it trusts that the final bytes are the four logical words in little-endian order. This does not verify the get_seed dispatch body."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExVec4"
+reason = "Existing ppv-lite86 0.2.21 Vec4<W> specification for W: SpecScalar. For indices below four, extract returns the selected logical scalar and insert updates exactly that word in spec_vec4. These trusted contracts support the verified add_pos implementation."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExLaneWords4"
+reason = "Existing ppv-lite86 0.2.21 LaneWords4 specification. The three by-value shuffles 1230, 2301 and 3012 are trusted to implement the corresponding spec_lanes4 permutations within each complete four-word group. The inverse and sixteen-word mapping lemmas are proved separately."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExMultiLane"
+reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. MultiLane::from_lanes and to_lanes expose the explicitly opted-in lane view. Fixed-size arrays by value, no mutable arguments."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExStore"
+reason = "ppv-lite86 0.2.21 src/types.rs:209-214,246-256,280-285. Store extension only declares the word-preservation obligation. No concrete implementation opts in."
+
+[[tcb.allow]]
+file = "src/external/ppv_lite86.rs"
+kind = "external_trait_specification"
+symbol = "ExMachine"
+reason = "ppv-lite86 0.2.21 src/types.rs:246-264,280-285. Machine::vec delegates to MultiLane. Machine::unpack preserves the first 128 bits for vec128_storage and the complete view only on explicit opt-in. For 128-bit vectors, Machine::read_le decodes exactly 16 bytes into four little-endian u32 words."
+
+[[tcb.allow]]
+file = "src/external/ppv_ops.rs"
+kind = "external_trait_specification"
+symbol = "ExVec4Ext"
+reason = "ppv-lite86 0.2.21 types.rs:77-81, soft.rs:347 and x86_64/sse2.rs:1653 transpose four rows of fixed-width lanes by value without mutable arguments. ExVec4Ext guarantees transpose_trace only on explicit opt-in. For sixteen-word inputs, refill_ops requires that trace to imply backend_transpose; transpose_rows then proves the scalar row order. No concrete backend is proved to satisfy this condition."
+
+[[tcb.allow]]
+file = "src/external/ppv_ops.rs"
+kind = "external_trait_specification"
+symbol = "ExVector"
+reason = "ppv-lite86 0.2.21 types.rs:82-84 and x86_64/sse2.rs:889,1685 convert by value to sixteen scalars. Result order requires explicit opt-in."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "external_body"
+symbol = "ExBlockRng"
+reason = "rand_core 0.10.1 block.rs:114-136: private results and public core are observed only via opaque projections. Drop delegates to Generator::drop; destructor behavior is not verified."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "external_trait_specification"
+symbol = "ExWord"
+reason = "rand_core 0.10.1 word.rs:6-20: Word is a marker with private sealed::Sealed bound. No generic word conversion or size law; block contracts require u32 opt-in."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "assume_external_impl"
+symbol = "WordSpecImpl for u32"
+reason = "rand_core 0.10.1 word.rs:8,22-43: only u32 opts in. Cursor conversions are exact in 1..=64 and to_le_bytes returns four bytes low first."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "external_trait_specification"
+symbol = "ExGenerator"
+reason = "rand_core 0.10.1 block.rs:81-99: generate mutates the receiver and output. The relation is an obligation proved by each local core, not a universal ChaCha law."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "external_fn_specification"
+symbol = "ex_new"
+reason = "rand_core 0.10.1 block.rs:138-146: for 64 u32s, deterministic zero default array, cursor 64 in slot zero, core moved intact. Nonempty and cursor fits."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "external_fn_specification"
+symbol = "ex_next_word"
+reason = "rand_core 0.10.1 block.rs:174-182,225-236: valid cursor indexes one u32 or generates once at 64. Only slot zero changes after reading. Generator unwind behavior is retained."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "external_fn_specification"
+symbol = "ex_next_u64"
+reason = "rand_core 0.10.1 block.rs:244-267: cursors 1..62, 63 and 64 select buffered, split and fresh pairs respectively; low word first. Only generate and cursor update mutate the state."
+
+[[tcb.allow]]
+file = "src/external/rand_core.rs"
+kind = "external_fn_specification"
+symbol = "ex_fill_bytes"
+reason = "rand_core 0.10.1 block.rs:273-307: valid cursor, four-byte LE chunks plus one consumed partial word, bounded by slice length. Each refill calls generate; set_index overwrites only slot zero. Empty destination leaves state unchanged."

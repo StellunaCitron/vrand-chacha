@@ -101,12 +101,17 @@
 #![doc(test(attr(allow(unused_variables), deny(warnings))))]
 #![cfg_attr(not(feature = "std"), no_std)]
 
+pub use rand_core;
 #[allow(unused_imports)]
 use vstd::prelude::*;
 
-pub use rand_core;
-
 mod chacha;
+#[cfg(verus_keep_ghost)]
+#[path = "external/ppv_lite86.rs"]
+mod external;
+#[cfg(verus_keep_ghost)]
+#[path = "external/rand_core.rs"]
+mod external_rand_core;
 mod guts;
 
 pub use crate::chacha::{

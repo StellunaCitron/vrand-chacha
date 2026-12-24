@@ -2,26 +2,40 @@
 
 Partial Verus verification of `rand_chacha` 0.10.0. The reference source is in `upstream/`.
 
-**What is proved**
+## Verified behavior
 
-- The scalar block model decodes the key little-endian, iterates column and diagonal rounds, and applies feed-forward. For ten double rounds, the all-zero key, counter and stream produce all 16 words of the reference block. This is a functional test vector, not a security proof.
-- The executable four-byte decoder implements the little-endian model without panicking on a four-byte slice. Encoding then decoding any 32-bit word is the identity.
-- All seven low-level `ChaCha` methods satisfy their state contracts **conditional on the dispatch contracts**. Generation exposes four consecutive blocks, preserves the seed and stream, and advances the counter by four modulo 2^64. All three core generators verify generation and initialization from a seed.
-- Pure Verus lemmas show that splitting a 128-bit seek and reconstructing the position after a modeled reset gives the seek modulo 2^68. They also show that a next-block counter of 3 and offsets 16 through 63 yield positions 2^68 through 2^68 + 47. `get_word_pos` and `set_word_pos` are verbatim upstream Rust, not verified implementations of the model.
+- The scalar block specification decodes little-endian key words, applies column and diagonal rounds, and adds the original state. A proof checks the all-zero ChaCha20 reference block. The executable four-byte decoder and its little-endian round trip are verified separately.
+- Under explicit SIMD operation contracts, Verus checks the generic round, counter expansion, and four-block refill. The proof relates the output to four consecutive scalar blocks, verifies their order in the caller's buffer, and checks that the counter advances by four modulo 2^64 while preserving the stream.
+- The transpose proof derives scalar row order from the modeled lane grouping or AVX2 register permutations. The selected backend still has to satisfy the corresponding trace contract.
+- The seven low-level `ChaCha` methods, `get_stream_param`, `set_stream_param` and `init_chacha` satisfy their contracts under the trust assumptions below. The three core generators use these methods to generate blocks and initialize the state from a seed.
+- For `ChaCha20Rng`, `ChaCha12Rng` and `ChaCha8Rng`, `from_seed` and `From<Core>` establish an empty buffer. Given a valid buffer, all three `TryRng` methods return `Ok` and preserve the window invariant. Output relations cover split `u64` reads, empty fills, successive `spec_refill4` windows and little-endian tails that consume a whole word.
 
-**Trust and limits**
+## Word-position model
 
-Five SIMD dispatch wrappers and the opaque `ChaChaStorage` type specification live in `src/guts.rs` and are allowlisted in `verikit.toml`. The SIMD instructions, lane permutations, refill implementation and output layout are not independently verified. The reference-vector proof checks the scalar model, not the SIMD code. The buffered RNG methods and their `rand_core::block::BlockRng` transitions, including equality and serialization, are not verified end to end. The installed Verus external-function specification macro generates unsafe Rust, which conflicts with this crate's unconditional unsafe-code ban.
+The position lemmas describe a mathematical model. The executable `get_word_pos()` and `set_word_pos()` methods remain unverified.
 
-**Upstream defect**
+- `lemma_split_word_pos` and `lemma_seek_round_trip` show that splitting a seek and reconstructing the position after a modeled reset recovers the requested position modulo 2^68.
+- `lemma_buffered_wrap` covers counter 3 and offsets 16 through 63. `lemma_buffered_word_pos` generalizes the result to every 64-bit counter and offset from 0 through 63. The raw position agrees with the logical position modulo 2^68 and can reach 2^68 + 47.
 
-Seeking to the last word and consuming it can make `get_word_pos()` return 2^68 rather than zero. The runtime witness in `tests/position.rs` shows that the wrapped and fresh generators compare unequal, produce 48 matching words, then compare equal. This upstream behavior is intentionally unchanged; see `reports/bugs.json`.
+## Trust and limits
 
-**Reproduce**
+The audit records four `external_body` hits and zero violations. Two hits cover `dispatch_wide` and `get_seed` in `src/guts.rs`. The other two cover opaque SIMD storage and `BlockRng`. The external contracts and their justifications are listed in `verikit.toml`.
 
-```sh
-cargo vk check-all
-cargo vk test --features serde
-cargo vk test --no-default-features
-rustfmt --edition 2021 --check src/lib.rs src/chacha.rs src/guts.rs
-```
+- **Stream parameters.** Verus cannot check the `target_feature` code in the original dispatch macros. The getter reuses the trusted `get_seed` dispatch by passing `state.d` as both halves of a 32-byte seed. It decodes just 8 bytes. The setter uses the same path to read the unchanged pair before repacking all four words. This avoids a separate trusted wrapper. The runtime cost of the extra encoding has not been measured.
+- **SIMD.** Runtime CPU selection and the concrete backends' satisfaction of the operator, counter, refill and transpose laws remain outside the proof. Refill uses the upstream `Into<vec128_storage>` conversion on all targets. The proof requires it to preserve the four counter and stream words. The x86_64 array conversion specification supports initialization and stream updates.
+- **Buffering.** `src/external/rand_core.rs` models the locked crates.io `rand_core` 0.10.1. The proof relies on `BlockRng` contracts for 64 `u32` words. The dependency implementation remains unverified.
+- **Coverage.** The x86_64 checks exclude the big-endian `d0123_be` branch. The RNG position, stream and seed accessors, seeking, equality, serialization, `refill_narrow_rounds` and `init_chacha_x` remain outside the proof. The line-count report scales verified and trusted lines to the upstream executable budget, so `unverified: 0` can coexist with unverified methods.
+
+## Upstream defect
+
+Seeking to the last word and consuming it can make `get_word_pos()` return 2^68 rather than zero. The runtime witness in `tests/position.rs` shows that the wrapped and fresh generators compare unequal, produce 48 matching words, then compare equal. This behavior is unchanged. See `reports/bugs.json`.
+
+## Local checks
+
+    cargo vk check-all
+    cargo vk test --features serde
+    cargo vk test --no-default-features
+    rustfmt --edition 2021 --check $(git ls-files '*.rs' ':!upstream/*')
+    rustfmt --edition 2021 --check --style-edition 2024 $(git ls-files 'upstream/*.rs')
+
+Use the matching Verus `line_count` executable for report generation. If it is outside `PATH`, set `VERIKIT_LINE_COUNT` to its path.

@@ -2,51 +2,35 @@
   "hits": [
     {
       "allowed": true,
-      "context": "#[verifier::external_body] pub struct ChaChaStorage(ChaCha)",
-      "file": "src/guts.rs",
+      "context": "#[verifier::external_body] pub struct ExVec128Storage(vec128_storage)",
+      "file": "src/external/ppv_lite86.rs",
       "kind": "external_body",
-      "line": 101,
-      "reason": "Opaque upstream state contains SIMD storage unions; its interpretation is confined to the dispatch contracts."
+      "line": 8,
+      "reason": "Opaque 128-bit SIMD storage union of ppv-lite86 0.2.21 x86_64/mod.rs:105-117. Observed via spec_lanes4/spec_vec4."
     },
     {
       "allowed": true,
-      "context": "#[verifier::external_body] fn refill_wide(state: &mut ChaCha, drounds: u32, out: &mut [u32",
-      "file": "src/guts.rs",
+      "context": "#[verifier::external_body] #[verifier::reject_recursive_types(G)] pub struct ExBlockRng<G: Generator>(BlockRng<G>)",
+      "file": "src/external/rand_core.rs",
       "kind": "external_body",
-      "line": 300,
-      "reason": "Trusts the complete SIMD permutation, feed-forward, transpose, output copies and counter increment."
+      "line": 45,
+      "reason": "rand_core 0.10.1 block.rs:114-136: private results and public core are observed only via opaque projections. Drop delegates to Generator::drop; destructor behavior is not verified."
     },
     {
       "allowed": true,
-      "context": "#[verifier::external_body] fn set_stream_param(state: &mut ChaCha, param: u32, value: u64)",
+      "context": "#[verifier::external_body] fn dispatch_wide(state: &ChaCha, drounds: u32) -> WideBatch",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 345,
-      "reason": "SIMD dispatch writes two selected vector lanes and preserves all other lanes."
-    },
-    {
-      "allowed": true,
-      "context": "#[verifier::external_body] fn get_stream_param(state: &ChaCha, param: u32) -> u64",
-      "file": "src/guts.rs",
-      "kind": "external_body",
-      "line": 368,
-      "reason": "SIMD dispatch extracts the selected pair of counter or nonce lanes."
+      "line": 615,
+      "reason": "The entire dispatch_wide body is trusted, including dispatch! feature checks, unsafe target_feature/instance glue, and the concrete call to refill_wide_impl. State is borrowed read-only and WideBatch is returned by value. The generic refill_wide_impl is verified under explicit operator, counter, and refill laws. Neither concrete dispatch nor satisfaction of those preconditions by the selected Machine is verified."
     },
     {
       "allowed": true,
       "context": "#[verifier::external_body] fn get_seed(state: &ChaCha) -> [u8",
       "file": "src/guts.rs",
       "kind": "external_body",
-      "line": 387,
-      "reason": "SIMD dispatch writes both key vectors in little-endian order."
-    },
-    {
-      "allowed": true,
-      "context": "#[verifier::external_body] fn init_chacha(key: &[u8",
-      "file": "src/guts.rs",
-      "kind": "external_body",
-      "line": 419,
-      "reason": "SIMD dispatch loads the key and packs the initial counter and nonce lanes."
+      "line": 743,
+      "reason": "The entire upstream get_seed dispatch_light128! body is trusted, including Machine selection, unpacking state.b and state.c and writing their little-endian bytes into the two halves of the returned 32-byte seed."
     }
   ],
   "passed": true,

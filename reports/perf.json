@@ -2,18 +2,23 @@
   "errors": 0,
   "modules": [
     {
-      "module": "chacha",
-      "ms": 31,
-      "rlimit": 192370
+      "module": "guts::refill",
+      "ms": 3610,
+      "rlimit": 15391392
     },
     {
       "module": "guts",
-      "ms": 21,
-      "rlimit": 123170
+      "ms": 4343,
+      "rlimit": 12751308
+    },
+    {
+      "module": "guts::ops",
+      "ms": 881,
+      "rlimit": 5111093
     }
   ],
-  "rlimit": 315540,
-  "smt_run_ms": 52,
-  "verified": 36,
-  "wall_ms": 829
+  "rlimit": 34727962,
+  "smt_run_ms": 9127,
+  "verified": 106,
+  "wall_ms": 5895
 }
